@@ -10,9 +10,10 @@ type Props = {
     cat: Cat;
     reactionMaster: ReactionMasterItem[];
     onError?: (message: string) => void;
+    rank?: number;  // ランキング表示時の順位
 };
 
-export default function CatCard({ cat, reactionMaster, onError }: Props) {
+export default function CatCard({ cat, reactionMaster, onError, rank }: Props) {
     const [reactions, setReactions] = useState<Reactions>({ ...cat.reactions });
     const [activeKeys, setActiveKeys] = useState<Set<ReactionKey>>(new Set());
     const [detailVisible, setDetailVisible] = useState(false);
@@ -67,6 +68,15 @@ export default function CatCard({ cat, reactionMaster, onError }: Props) {
 
     return (
         <View style={styles.card}>
+            {/* ランキング順位バッジ */}
+            {rank !== undefined && (
+                <View style={styles.rankBadge}>
+                    <Text style={styles.rankBadgeText}>
+                        {rank === 1 ? '👑 1位' : rank === 2 ? '🥈 2位' : rank === 3 ? '🥉 3位' : `${rank}位`}
+                    </Text>
+                </View>
+            )}
+
             {/* 画像 */}
             <TouchableOpacity onPress={() => setDetailVisible(true)} activeOpacity={0.95}>
                 {imgError ? (
@@ -86,7 +96,7 @@ export default function CatCard({ cat, reactionMaster, onError }: Props) {
 
             {/* コメント + シェア/通報ボタン */}
             <View style={styles.commentRow}>
-                <Text style={styles.comment}>{cat.comment}</Text>
+                <Text style={styles.comment}>{cat.comment || '🐱'}</Text>
                 <TouchableOpacity style={styles.shareBtn} onPress={handleShare}>
                     <Text style={styles.shareBtnText}>{copied ? 'コピー済み✓' : '🔗 シェア'}</Text>
                 </TouchableOpacity>
@@ -163,6 +173,21 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: '#333',
         lineHeight: 20,
+    },
+    rankBadge: {
+        position: 'absolute',
+        top: 10,
+        left: 10,
+        zIndex: 1,
+        backgroundColor: 'rgba(249,115,22,0.92)',
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+    },
+    rankBadgeText: {
+        color: '#fff',
+        fontSize: 13,
+        fontWeight: 'bold',
     },
     shareBtn: {
         paddingTop: 2,
