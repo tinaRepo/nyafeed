@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NyaFeed 構成・デプロイ・運用ドキュメント</title>
+<style>
+  :root{--orange:#f97316;--bg:#fff7ed;--card:#fff;--text:#333;--muted:#777;--border:#f0e2d4;--code:#fff3e6}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text);line-height:1.75}
+  .wrap{max-width:920px;margin:0 auto;padding:24px 16px 64px}
+  h1{font-size:26px;margin:8px 0 4px}
+  h2{font-size:20px;margin:40px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--orange)}
+  h3{font-size:16px;margin:24px 0 8px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 8px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 20px;margin:12px 0;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+  code{background:var(--code);border-radius:4px;padding:1px 6px;font-size:.92em;word-break:break-all}
+  pre{background:#2b2118;color:#ffe9d6;border-radius:10px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6}
+  pre code{background:none;color:inherit;padding:0}
+  table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+  th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--code)}
+  .warn{border-left:4px solid #ef4444;background:#fff5f5}
+  .note{border-left:4px solid var(--orange);background:#fffaf4}
+  .toc a{color:var(--orange);text-decoration:none}
+  .toc li{margin:2px 0}
+  ul,ol{padding-left:1.4em}
+  .diagram{overflow-x:auto;padding:8px 0}
+  .small{font-size:13px;color:var(--muted)}
+  @media(max-width:640px){table{font-size:13px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🐾 NyaFeed 構成・デプロイ・運用ドキュメント</h1>
+<p class="sub">猫だけ匿名掲示板 https://nyafeed.app ／ 最終更新: v1.0.1 時点（2027-01-01）／ このファイルは単体HTML（外部依存なし）。ブラウザでそのまま開けます。</p>
+<p class="sub">⚠️ 秘密情報（パスワード・APIキー等）の値はこのドキュメントに一切書きません。名前と用途のみ記載します。</p>
+
+<div class="card toc">
+<strong>目次</strong>
+<ol>
+  <li><a href="#arch">全体構成図</a></li>
+  <li><a href="#repos">リポジトリ構成</a></li>
+  <li><a href="#deploy">デプロイ手順と注意</a></li>
+  <li><a href="#migration">DBマイグレーション</a></li>
+  <li><a href="#local">ローカル開発</a></li>
+  <li><a href="#env">環境変数・シークレット一覧</a></li>
+  <li><a href="#trouble">トラブルシューティング（実際に起きた事例）</a></li>
+  <li><a href="#version">バージョン運用</a></li>
+</ol>
+</div>
+
+<h2 id="arch">1. 全体構成図</h2>
+<div class="card diagram">
+<svg viewBox="0 0 880 430" width="880" height="430" role="img" aria-label="NyaFeed全体構成図" style="max-width:100%;height:auto;font-family:sans-serif">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f97316"/></marker></defs>
+  <!-- user -->
+  <rect x="10" y="170" width="120" height="80" rx="12" fill="#fff" stroke="#f97316" stroke-width="2"/>
+  <text x="70" y="205" text-anchor="middle" font-size="15" font-weight="bold">👤 ユーザー</text>
+  <text x="70" y="228" text-anchor="middle" font-size="11" fill="#777">ブラウザ / X等</text>
+  <!-- pages -->
+  <rect x="200" y="60" width="240" height="300" rx="14" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+  <text x="320" y="90" text-anchor="middle" font-size="15" font-weight="bold">Cloudflare Pages</text>
+  <text x="320" y="110" text-anchor="middle" font-size="11" fill="#777">nyafeed.app（本番=master）</text>
+  <text x="320" y="126" text-anchor="middle" font-size="11" fill="#777">dev.nyafeed.pages.dev（dev）</text>
+  <rect x="220" y="145" width="200" height="62" rx="10" fill="#fff" stroke="#f0c9a8"/>
+  <text x="320" y="170" text-anchor="middle" font-size="13" font-weight="bold">Expo Web フロント</text>
+  <text x="320" y="190" text-anchor="middle" font-size="11" fill="#777">React Native Web / SPA</text>
+  <rect x="220" y="222" width="200" height="112" rx="10" fill="#fff" stroke="#f0c9a8"/>
+  <text x="320" y="247" text-anchor="middle" font-size="13" font-weight="bold">Pages Functions</text>
+  <text x="320" y="268" text-anchor="middle" font-size="11" fill="#555">/p/:id 個別投稿OGPページ</text>
+  <text x="320" y="286" text-anchor="middle" font-size="11" fill="#555">/sitemap.xml 動的生成</text>
+  <text x="320" y="304" text-anchor="middle" font-size="11" fill="#555">middleware: head注入</text>
+  <text x="320" y="320" text-anchor="middle" font-size="11" fill="#555">（OGP/アイコン/GA4/SEO）</text>
+  <!-- worker -->
+  <rect x="510" y="110" width="190" height="200" rx="14" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+  <text x="605" y="142" text-anchor="middle" font-size="15" font-weight="bold">Worker</text>
+  <text x="605" y="162" text-anchor="middle" font-size="13">nyafeed-api</text>
+  <text x="605" y="182" text-anchor="middle" font-size="11" fill="#777">Hono / TypeScript</text>
+  <text x="605" y="212" text-anchor="middle" font-size="11" fill="#555">投稿・リアクション</text>
+  <text x="605" y="230" text-anchor="middle" font-size="11" fill="#555">通報・管理・問い合わせ</text>
+  <text x="605" y="248" text-anchor="middle" font-size="11" fill="#555">画像アップロード</text>
+  <text x="605" y="278" text-anchor="middle" font-size="10" fill="#999">nyafeed-api.*.workers.dev</text>
+  <!-- d1 r2 -->
+  <rect x="750" y="70" width="120" height="76" rx="12" fill="#fff" stroke="#f97316" stroke-width="2"/>
+  <text x="810" y="100" text-anchor="middle" font-size="14" font-weight="bold">🗄 D1</text>
+  <text x="810" y="120" text-anchor="middle" font-size="11" fill="#777">nyafeed（SQLite）</text>
+  <rect x="750" y="172" width="120" height="76" rx="12" fill="#fff" stroke="#f97316" stroke-width="2"/>
+  <text x="810" y="202" text-anchor="middle" font-size="14" font-weight="bold">🖼 R2</text>
+  <text x="810" y="222" text-anchor="middle" font-size="11" fill="#777">catroom-images</text>
+  <!-- external -->
+  <rect x="510" y="340" width="190" height="64" rx="12" fill="#fff" stroke="#ccc"/>
+  <text x="605" y="366" text-anchor="middle" font-size="12" font-weight="bold">外部連携</text>
+  <text x="605" y="386" text-anchor="middle" font-size="11" fill="#777">Vision API（猫判定）/ Resend（メール）</text>
+  <!-- arrows -->
+  <line x1="132" y1="200" x2="196" y2="180" stroke="#f97316" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="132" y1="225" x2="196" y2="270" stroke="#f97316" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="442" y1="180" x2="506" y2="190" stroke="#f97316" stroke-width="2" marker-end="url(#ar)"/>
+  <text x="474" y="172" text-anchor="middle" font-size="10" fill="#777">API</text>
+  <line x1="420" y1="280" x2="506" y2="240" stroke="#f97316" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+  <text x="460" y="285" text-anchor="middle" font-size="10" fill="#777">OGP用取得</text>
+  <line x1="702" y1="160" x2="746" y2="115" stroke="#f97316" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="702" y1="210" x2="746" y2="210" stroke="#f97316" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="605" y1="312" x2="605" y2="336" stroke="#999" stroke-width="2" marker-end="url(#ar)"/>
+</svg>
+</div>
+
+<div class="card">
+<h3>各パーツの役割</h3>
+<table>
+<tr><th>パーツ</th><th>役割</th></tr>
+<tr><td>Cloudflare Pages（フロント）</td><td>Expo（React Native Web）でビルドしたSPAを配信。本番 <code>nyafeed.app</code> は <code>master</code> ブランチ、プレビュー <code>dev.nyafeed.pages.dev</code> は <code>dev</code> ブランチ。GitHub連携で push/マージのたびに自動ビルド＆デプロイ。</td></tr>
+<tr><td>Pages Functions</td><td><code>functions/</code> 配下。<code>_middleware.js</code> がトップのheadへOGP・アイコン・GA4・JSON-LDを注入（Expo生成HTMLに無いため）。<code>p/[id].js</code> が個別投稿ページ（シェア用OGPカード）を生成。<code>sitemap.xml.js</code> が動的sitemapを生成。実行範囲は <code>public/_routes.json</code> の include（<code>/</code>, <code>/p/*</code>, <code>/sitemap.xml</code>）で制限。</td></tr>
+<tr><td>Worker <code>nyafeed-api</code></td><td>Hono製API。投稿CRUD・リアクション・通報・管理・問い合わせ・画像アップロード。バインディング: <code>DB</code>（D1）、<code>IMAGES</code>（R2）。</td></tr>
+<tr><td>D1 <code>nyafeed</code></td><td>SQLite互換DB。投稿・リアクション・通報・NGワード等のテーブル。スキーマはAPIリポジトリの <code>src/db/schema/</code>（Drizzle）。</td></tr>
+<tr><td>R2 <code>catroom-images</code></td><td>投稿画像の保存先。公開URL経由で配信。</td></tr>
+<tr><td>Google Vision API</td><td>投稿画像が猫かどうかを判定（猫以外を弾く）。</td></tr>
+<tr><td>Resend</td><td>お問い合わせフォームのメール送信。</td></tr>
+<tr><td>GA4</td><td>測定IDはmiddlewareが<strong>本番ホスト nyafeed.app のみに</strong>注入。devプレビューでは計測しない。イベント: <code>share_x</code> / <code>share_generic</code> / <code>post_create</code>。</td></tr>
+</table>
+</div>
+
+<div class="card note">
+<h3>移行の経緯（旧構成）</h3>
+<ul>
+  <li>旧APIは <strong>Render</strong>（<code>nyafeed-api.onrender.com</code>）＋ <strong>Neon</strong>（PostgreSQL）だった。遅さ（初回約3.8秒）と制限のため 2027-01-01 に Workers＋D1 へ移行済み。旧Render/Neonは切り戻し用に残置していたが、<strong>削除してよい</strong>（削除前に本番が新APIを参照していることを確認すること）。</li>
+  <li>旧Worker <code>nyafeed-ogp</code> が <code>nyafeed.app/*</code> ルートを持っていて、個別投稿OGP（Pages Functions）を塞いでいた。ルートのみ削除済みでスクリプトは残置。<strong>ルートを復活させないこと</strong>（OGPが出なくなる）。スクリプト自体は削除可。</li>
+</ul>
+</div>
+
+<h2 id="repos">2. リポジトリ構成</h2>
+<div class="card">
+<table>
+<tr><th>リポジトリ</th><th>内容</th><th>ブランチとデプロイ先</th></tr>
+<tr>
+  <td><code>tinaRepo/nyafeed</code><br>（フロント）</td>
+  <td>Expo / React Native Web。主な場所:
+    <ul>
+      <li><code>App.tsx</code>, <code>src/</code> … アプリ本体（components / screens / hooks / lib / types）</li>
+      <li><code>functions/</code> … Pages Functions（middleware・/p/:id・sitemap・共通_lib）</li>
+      <li><code>public/</code> … そのまま配信される静的ファイル（manifest.json、アイコン、ogp.jpg、robots.txt、_routes.json）</li>
+      <li><code>app.json</code> … Expo設定（Webのtitle/description/themeColor等）</li>
+      <li><code>web/index.html</code> … 参考用テンプレート（実際の生成HTMLはExpoが作り、middlewareが補う）</li>
+      <li><code>docs/</code> … このドキュメント</li>
+    </ul>
+  </td>
+  <td><code>master</code> → Pages本番（nyafeed.app）<br><code>dev</code> → Pagesプレビュー（dev.nyafeed.pages.dev）<br>作業は <code>feature/*</code> ブランチ → dev向けPR → devマージ → リリースPR（dev→master）。</td>
+</tr>
+<tr>
+  <td><code>tinaRepo/nyafeed-api</code><br>（API）</td>
+  <td>Hono / TypeScript（Cloudflare Workers）。主な場所:
+    <ul>
+      <li><code>src/index.ts</code>, <code>src/routes/</code> … ルーティング（posts / reactions / reports / admin / contact / upload / ngWords）</li>
+      <li><code>src/db/schema/</code> … Drizzleスキーマ（posts / reactions / reactionMaster / reports / uploads / ngWords）</li>
+      <li><code>migrations/</code> … D1マイグレーションSQL（正）。<code>0001_init.sql</code> から連番</li>
+      <li><code>wrangler.toml</code> … Worker設定（D1/R2バインディング、vars）</li>
+      <li><code>drizzle/</code> … 旧Neon時代のDrizzle生成物（参考。D1の正は <code>migrations/</code>）</li>
+    </ul>
+  </td>
+  <td><code>master</code> が本番相当。Workerへのデプロイは自動ではなく <code>wrangler deploy</code> 等で明示的に行う（下記）。作業は <code>feature/*</code> → dev向けPR → devマージ → リリースPR（dev→master）→ Workerデプロイ。</td>
+</tr>
+</table>
+</div>
+
+<h2 id="deploy">3. デプロイ手順と注意</h2>
+<div class="card">
+<h3>通常のリリース手順</h3>
+<ol>
+  <li>Issueを作成する。</li>
+  <li><code>dev</code> 起点で <code>feature/*</code> ブランチを切り、実装する。PR本文にテスト観点チェックリストを入れる。</li>
+  <li>dev向けPRを作成し、確認して <code>dev</code> へマージする。</li>
+  <li>フロント: devプレビュー（https://dev.nyafeed.pages.dev）で動作確認する（Pagesが自動デプロイ。反映まで数分かかる）。</li>
+  <li>リリースPR（<code>dev</code> → <code>master</code>）を作成し、マージする。</li>
+  <li>フロント: Pages本番が自動デプロイされる。https://nyafeed.app で確認する。</li>
+  <li>API: masterマージだけではWorkerは更新されない。<code>wrangler deploy</code>（または <code>npm run deploy</code>）で明示的にデプロイする。DB変更がある場合は先にマイグレーション（下記）。</li>
+</ol>
+</div>
+
+<div class="card warn">
+<h3>⚠️ Pages環境変数はビルド時埋め込み</h3>
+<p><code>EXPO_PUBLIC_*</code> 環境変数（例: <code>EXPO_PUBLIC_API_BASE_URL</code>）は<strong>ビルド時にJSへ埋め込まれる</strong>。Cloudflare Pagesの環境変数を変えただけでは反映されず、<strong>再デプロイ（再ビルド）が必須</strong>。実際に「本番フロントが旧Render APIを参照し続けた」事例あり（トラブルシューティング参照）。</p>
+<p>本番環境とプレビュー環境で環境変数は別々に設定される。両方確認すること。</p>
+</div>
+
+<div class="card">
+<h3>Workerデプロイ</h3>
+<pre><code>cd nyafeed-api
+npm run typecheck   # tsc --noEmit
+npm run deploy      # wrangler deploy</code></pre>
+<p>wranglerのログイン（<code>wrangler login</code>）が必要。デプロイ後はAPIのヘルスチェック（投稿一覧GET等）と、フロントからの表示・投稿で確認する。</p>
+<h3>本番切替の順序（APIとフロント両方に変更がある場合）</h3>
+<ol>
+  <li><strong>DBマイグレーション</strong>（カラム追加など後方互換な変更を先に適用）</li>
+  <li><strong>API（Worker）デプロイ</strong>（新旧フロントどちらからでも動く状態にする）</li>
+  <li><strong>フロント</strong>（dev→masterリリースPRマージ → Pages本番デプロイ）</li>
+  <li>本番確認（トップ表示・投稿・シェア・/p/:id）</li>
+</ol>
+<p>逆順にすると、新フロントが未対応APIを叩いて壊れる。APIレスポンスへの項目追加は「追加のみ」にし、削除・改名はフロント反映後の別リリースで行う。</p>
+</div>
+
+<h2 id="migration">4. DBマイグレーション（D1）</h2>
+<div class="card">
+<h3>手順</h3>
+<ol>
+  <li>APIリポジトリの <code>src/db/schema/</code>（Drizzleスキーマ）を変更する。</li>
+  <li><code>migrations/</code> に連番SQLを追加する（例: <code>0003_post_x_handle.sql</code>）。これが正。</li>
+  <li>適用前にバックアップを取る（下記）。</li>
+  <li>D1へ適用する:
+    <pre><code>cd nyafeed-api
+npm run db:migrate:remote   # wrangler d1 migrations apply nyafeed --remote
+npm run db:migrate:local    # ローカルD1用</code></pre>
+    Cloudflare API経由で直接SQL（<code>ALTER TABLE</code> 等）を実行した場合は、<code>d1_migrations</code> テーブルへの記録も合わせて行い、wrangler側の適用済み管理とずらさないこと（実際に x_handle カラム追加でこの方法を使った）。
+  </li>
+  <li>その後にAPI（Worker）をデプロイする。</li>
+</ol>
+<h3>原則</h3>
+<ul>
+  <li><strong>カラム追加は後方互換</strong>（<code>NULL</code> 許容 or デフォルト付き）にする。旧APIが動いている間に適用しても壊れない形にする。</li>
+  <li>カラム削除・型変更・NOT NULL化は、参照するコードを先に消してから別マイグレーションで行う（SQLite/D1はALTERの制約が多い）。</li>
+  <li>適用済みマイグレーションのSQLは書き換えない。直す場合は新しい連番を追加する。</li>
+</ul>
+<h3>バックアップ</h3>
+<pre><code># 本番D1をSQLファイルへエクスポート
+wrangler d1 export nyafeed --remote --output backup-YYYYMMDD.sql
+
+# 復元（空のDBに対して）
+wrangler d1 execute nyafeed --remote --file backup-YYYYMMDD.sql</code></pre>
+<p class="small">大きな変更の前・定期的に取得し、リポジトリ外の安全な場所に保管する（投稿データが含まれるため公開リポジトリに入れない）。</p>
+</div>
+
+<h2 id="local">5. ローカル開発</h2>
+<div class="card">
+<h3>フロント</h3>
+<pre><code>cd nyafeed
+npm install
+npm run web          # Expo Web 開発サーバー
+npx tsc --noEmit     # 型チェック
+npm run build:web    # 本番ビルド（dist/ へ出力）</code></pre>
+<p>API接続先は既定で本番Worker。ローカルAPIに向けたい場合は <code>EXPO_PUBLIC_API_BASE_URL</code> で上書きする（例: <code>http://localhost:8787</code>）。Pages Functions（middleware・/p/:id・sitemap）はExpo開発サーバーでは動かないため、確認はdevプレビューか <code>wrangler pages dev dist</code> で行う。</p>
+<h3>API</h3>
+<pre><code>cd nyafeed-api
+npm install
+npm run dev          # wrangler dev（ローカルWorker + ローカルD1/R2）
+npm run typecheck
+npm run db:migrate:local</code></pre>
+<p>ローカル用シークレットは <code>.dev.vars</code> に書く（<strong>コミット禁止</strong>。.gitignore対象であることを確認）。</p>
+</div>
+
+<h2 id="env">6. 環境変数・シークレット一覧</h2>
+<div class="card">
+<p class="small">名前と用途のみ。値はCloudflareダッシュボード / 安全な保管場所で管理する。シークレットは plain_text 変数ではなく <strong>Secret型</strong>（<code>wrangler secret put</code> / ダッシュボードのSecret）で登録推奨。</p>
+<h3>フロント（Cloudflare Pages / ビルド時）</h3>
+<table>
+<tr><th>名前</th><th>用途</th><th>備考</th></tr>
+<tr><td><code>EXPO_PUBLIC_API_BASE_URL</code></td><td>フロントが叩くAPIの接続先</td><td>ビルド時埋め込み。変更後は再デプロイ必須。本番/プレビュー別設定</td></tr>
+<tr><td><code>EXPO_PUBLIC_NODE_ENV</code></td><td>本番判定（管理リンク非表示等）</td><td></td></tr>
+<tr><td><code>EXPO_PUBLIC_ADMIN_PASSWORD</code></td><td>管理画面の認証に使用</td><td>ビルド時埋め込みのためJSに含まれる点に注意</td></tr>
+<tr><td><code>API_BASE_URL</code></td><td>Pages Functions（/p/:id・sitemap）が叩くAPI接続先</td><td>未設定時は既定のWorker URLを使う</td></tr>
+</table>
+<h3>API（Worker <code>nyafeed-api</code>）</h3>
+<table>
+<tr><th>名前</th><th>用途</th><th>種別</th></tr>
+<tr><td><code>DB</code></td><td>D1 <code>nyafeed</code> へのバインディング</td><td>バインディング（wrangler.toml）</td></tr>
+<tr><td><code>IMAGES</code></td><td>R2 <code>catroom-images</code> へのバインディング</td><td>バインディング（wrangler.toml）</td></tr>
+<tr><td><code>ALLOWED_ORIGINS</code></td><td>CORS許可オリジン</td><td>vars</td></tr>
+<tr><td><code>R2_PUBLIC_URL</code></td><td>画像の公開URLベース</td><td>vars</td></tr>
+<tr><td><code>BLOCKED_IPS</code></td><td>ブロック対象IP</td><td>vars / Secret</td></tr>
+<tr><td><code>ADMIN_PASSWORD</code></td><td>管理API認証</td><td>Secret推奨</td></tr>
+<tr><td><code>GOOGLE_VISION_CREDENTIALS_BASE64</code></td><td>Vision API認証情報（base64）</td><td>Secret推奨</td></tr>
+<tr><td><code>RESEND_API_KEY</code></td><td>Resend APIキー（問い合わせメール）</td><td>Secret推奨</td></tr>
+<tr><td><code>CONTACT_FROM_EMAIL</code></td><td>問い合わせメールの送信元</td><td>Secret推奨</td></tr>
+<tr><td><code>CONTACT_TO_EMAIL</code></td><td>問い合わせメールの宛先</td><td>Secret推奨</td></tr>
+</table>
+<p class="small">2027-01-01時点では上記5件が plain_text 変数として登録されていた。Secret型への移行を推奨（移行時は値を再登録し、旧plain_textを削除。Workerの再デプロイは不要だが、反映確認として投稿・問い合わせをテストする）。</p>
+</div>
+
+<h2 id="trouble">7. トラブルシューティング（実際に起きた事例）</h2>
+<div class="card">
+<table>
+<tr><th>症状</th><th>原因と対処</th></tr>
+<tr><td>個別投稿 <code>/p/:id</code> のOGPが出ない / ページが返らない</td><td>旧Worker <code>nyafeed-ogp</code> の <code>nyafeed.app/*</code> ルートがPagesより先に処理していた。ルートを削除して解消。<strong>ルートを復活させない</strong>。あわせて <code>public/_routes.json</code> の include に <code>/p/*</code> があるか確認。</td></tr>
+<tr><td>本番フロントが古いAPI（旧Render）を参照する</td><td>Pages本番環境変数 <code>EXPO_PUBLIC_API_BASE_URL</code> が未変更、または変更後に再デプロイしていない。<code>EXPO_PUBLIC_*</code> はビルド時埋め込みのため、環境変数変更後は必ず再デプロイ。</td></tr>
+<tr><td>投稿が503等で失敗する</td><td>Workerのシークレット未設定（Vision認証情報など）が原因のことがある。Workerの環境変数/シークレット一覧（上記）を確認し、<code>wrangler tail</code> でログを見る。</td></tr>
+<tr><td>Xシェアで本文にURLが残る（カード化されない）</td><td>X intent の <code>hashtags</code> パラメータを使うとURLが本文末尾でなくなり、XがURLをカードに置き換えて隠さない。対策: <code>#NyaFeed</code> は <code>text</code> 内に入れ、<code>url</code> パラメータを末尾に置く（text+urlのみ）。URL自体はカード生成に必要なので消さない。</td></tr>
+<tr><td>devプレビューに変更が反映されない</td><td>Pagesのビルドに数分かかる。デプロイ完了を待ってから確認。ブラウザ/CDNキャッシュの可能性もあるため、manifest等の静的ファイルは時間を置いて再確認。</td></tr>
+<tr><td>GAがdevプレビューで計測されてしまう / 本番で計測されない</td><td>GAタグはmiddlewareがホスト名 <code>nyafeed.app</code> のみに注入する設計。devで出ないのが正しく、本番で出ない場合はmiddlewareと <code>_routes.json</code> を確認。</td></tr>
+<tr><td>iOSで入力欄タップ時に画面がズームする</td><td>入力欄の fontSize が16未満だとiOS Safariが自動ズームする。全TextInputを16以上に統一済み。新規入力欄も16以上にする。</td></tr>
+<tr><td>APIが遅い</td><td>旧Render/Neon時代は初回約3.8秒かかっていた。Workers+D1移行後は約0.5秒。遅い場合はまず接続先が新Workerか確認。</td></tr>
+</table>
+</div>
+
+<h2 id="version">8. バージョン運用</h2>
+<div class="card">
+<p>現在 <strong>v1.0.1</strong>。バージョンを上げる際は以下の表記箇所をすべて揃える。</p>
+<table>
+<tr><th>場所</th><th>内容</th></tr>
+<tr><td>フロント <code>package.json</code> / <code>package-lock.json</code></td><td><code>version</code>（lockは先頭2箇所）</td></tr>
+<tr><td>フロント <code>app.json</code></td><td><code>expo.version</code></td></tr>
+<tr><td>フロント <code>src/components/Footer.tsx</code></td><td>フッター表示 <code>© 2026 NyaFeed vX.Y.Z</code></td></tr>
+<tr><td>API <code>package.json</code> / <code>package-lock.json</code></td><td><code>version</code></td></tr>
+<tr><td>このドキュメント</td><td>冒頭の「最終更新」表記</td></tr>
+</table>
+<ul>
+  <li>パッチ（3桁目）: バグ修正・小改善。マイナー（2桁目）: 機能追加。メジャー: 大きな変更。</li>
+  <li>フロントとAPIは原則同じバージョンに揃える。</li>
+</ul>
+</div>
+
+<p class="small">このドキュメントは構成・手順が変わったら同じPRで更新すること。</p>
+</div>
+</body>
+</html>
