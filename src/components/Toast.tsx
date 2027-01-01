@@ -4,6 +4,7 @@ import {
     PanResponder,
     StyleSheet,
     Text,
+    TouchableOpacity,
     View,
 } from 'react-native';
 
@@ -13,6 +14,9 @@ type Props = {
     onHide: () => void;
     duration?: number;  // 自動非表示までの時間（ms）デフォルト5000
     type?: 'success' | 'error';
+    // 任意のアクションボタン（投稿完了後の𝕏シェア誘導など）
+    actionLabel?: string;
+    onAction?: () => void;
 };
 
 export default function Toast({
@@ -21,6 +25,8 @@ export default function Toast({
     onHide,
     duration = 5000,
     type = 'success',
+    actionLabel,
+    onAction,
 }: Props) {
     const opacity = useRef(new Animated.Value(0)).current
     const translateY = useRef(new Animated.Value(-20)).current
@@ -79,7 +85,8 @@ export default function Toast({
     // スワイプで閉じる（上方向）
     const panResponder = useRef(
         PanResponder.create({
-            onStartShouldSetPanResponder: () => true,
+            // アクションボタンのタップを邪魔しないよう、開始時点では奪わない
+            onStartShouldSetPanResponder: () => false,
             onMoveShouldSetPanResponder: () => true,
             onPanResponderMove: (_, gestureState) => {
                 // 上スワイプのみ反応
@@ -126,6 +133,17 @@ export default function Toast({
                     {type === 'error' ? '⚠️' : '🐱'}
                 </Text>
                 <Text style={styles.message}>{message}</Text>
+                {actionLabel && onAction && (
+                    <TouchableOpacity
+                        style={styles.actionBtn}
+                        onPress={() => {
+                            onAction();
+                            hideToast();
+                        }}
+                    >
+                        <Text style={styles.actionBtnText}>{actionLabel}</Text>
+                    </TouchableOpacity>
+                )}
             </View>
             {/* 残り時間インジケーター */}
             <View style={styles.timerBar}>
@@ -191,6 +209,17 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: '#fff',
         fontWeight: 'bold',
+    },
+    actionBtn: {
+        backgroundColor: '#fff',
+        borderRadius: 999,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+    },
+    actionBtnText: {
+        fontSize: 13,
+        color: '#000',
+        fontWeight: '700',
     },
     timerBar: {
         height: 3,

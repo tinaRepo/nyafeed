@@ -28,6 +28,7 @@ import TermsScreen from './src/screens/TermsScreen';
 import PrivacyScreen from './src/screens/PrivacyScreen';
 import AdminScreen from './src/screens/AdminScreen';
 import ContactScreen from './src/screens/ContactScreen'
+import { trackEvent } from './src/lib/analytics'
 
 const LOAD_MORE_THRESHOLD = 300
 
@@ -40,6 +41,8 @@ export default function App() {
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState('投稿しました 🐾')
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
+  // 投稿完了トーストから𝕏シェアを誘導するための直近投稿
+  const [lastPostedCat, setLastPostedCat] = useState<Cat | null>(null);
   // エラーToastを表示する共通関数
   const showErrorToast = useCallback((message: string) => {
     setToastMessage(message)
@@ -68,6 +71,7 @@ export default function App() {
 
   const handleSubmit = async (newCat: Cat, toastMsg: string) => {
     setModalVisible(false)
+    setLastPostedCat(newCat)
     if (feedMode !== 'new') setFeedMode('new')
     await refreshPosts()
     scrollViewRef.current?.scrollTo({ y: 0, animated: true })
@@ -261,8 +265,20 @@ export default function App() {
               message={toastMessage}
               visible={toastVisible}
               onHide={() => setToastVisible(false)}
-              duration={toastType === 'error' ? 4000 : 5000}
+              duration={toastType === 'error' ? 4000 : 8000}
               type={toastType}
+              actionLabel={toastType === 'success' && lastPostedCat ? '𝕏 シェア' : undefined}
+              onAction={lastPostedCat ? () => {
+                // CatCardと同じ形式: #NyaFeedはtext内、urlは末尾（カード化してURLを隠すため）
+                trackEvent('share_x', { post_id: lastPostedCat.id, source: 'post_toast' })
+                const text = lastPostedCat.comment
+                  ? `${lastPostedCat.comment} 🐾 #NyaFeed`
+                  : 'かわいい猫を投稿した 🐾 #NyaFeed'
+                const intent = 'https://x.com/intent/post'
+                  + `?text=${encodeURIComponent(text)}`
+                  + `&url=${encodeURIComponent(`https://nyafeed.app/p/${lastPostedCat.id}`)}`
+                ;(globalThis as any).open?.(intent, '_blank')
+              } : undefined}
             />
           </View>
         </View>
@@ -276,7 +292,10 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Platform.OS === 'web' ? '#e5e5e5' : '#fff',
+    // PWA(standalone)のステータスバー直下(inset領域)がグレーの帯になって
+    // ぼかし/グラデーションのように見えないよう、ヘッダーと同じ白にする。
+    // デスクトップの左右グレーは webWrapper 側で維持される。
+    backgroundColor: '#fff',
   },
   webWrapper: {
     flex: 1,

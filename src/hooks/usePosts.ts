@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getPosts, getDailyPost } from '../lib/api'
 import { Cat, Reactions } from '../types/cat'
+import { sanitizeXHandle } from '../lib/xHandle'
 
 const LIMIT = 10
 
@@ -18,10 +19,12 @@ const toCat = (p: {
     comment: string
     created_at: string
     reactions: Record<string, number>
+    x_handle?: string | null
 }): Cat => ({
     id: p.id,
     imageUrl: p.image_url,
     comment: p.comment,
+    xHandle: sanitizeXHandle(p.x_handle),
     reactions: {
         cute: p.reactions['cute'] ?? 0,
         sniff: p.reactions['sniff'] ?? 0,

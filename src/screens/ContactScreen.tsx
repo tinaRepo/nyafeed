@@ -322,7 +322,8 @@ const styles = StyleSheet.create({
         borderColor: '#e0e0e0',
         borderRadius: 10,
         padding: 12,
-        fontSize: 14,
+        // iOS Safariの自動ズーム防止のため入力欄は16以上にする
+        fontSize: 16,
         color: '#333',
         backgroundColor: '#fafafa',
         minHeight: 120,
