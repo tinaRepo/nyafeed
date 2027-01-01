@@ -291,7 +291,7 @@ npm run db:migrate:local</code></pre>
 <tr><td>APIが遅い</td><td>旧Render/Neon時代は初回約3.8秒かかっていた。Workers+D1移行後は約0.5秒。遅い場合はまず接続先が新Workerか確認。</td></tr>
 </table>
 <h3>SEOとSearch Console</h3>
-<p>「猫 掲示板」は里親募集系（ネコジルシ等）が強く検索意図も異なるため、狙うのは「猫の写真 掲示板」「猫画像 投稿」「匿名 猫写真」等の意図が合う語。title/description・noscript説明文・個別投稿ページの内部リンク（関連投稿）・ImageObject/BreadcrumbList構造化データで対策済み。Google Search Consoleへの登録とsitemap送信はユーザー作業: Search Consoleでプロパティ <code>nyafeed.app</code> を追加し、所有権確認（DNS TXTまたはHTMLタグ。HTMLタグの場合は値を共有してもらえればmiddlewareへ注入可能）後、「サイトマップ」に <code>https://nyafeed.app/sitemap.xml</code> を送信する。</p>
+<p>「猫 掲示板」は里親募集系（ネコジルシ等）が強く検索意図も異なるため、狙うのは「猫の写真 掲示板」「猫画像 投稿」「匿名 猫写真」等の意図が合う語。title/description・noscript説明文・個別投稿ページの内部リンク（関連投稿）・ImageObject/BreadcrumbList構造化データで対策済み。Google Search Console: 所有権確認用DNS TXT（<code>google-site-verification=...</code>）はCloudflare DNSに登録済み（2027-01-01に値へ混入していた余分な引用符を除去済み）。HTMLタグ方式を使う場合はPages環境変数 <code>GOOGLE_SITE_VERIFICATION</code> に確認コードを設定するとmiddlewareがmetaを注入する。登録後はSearch Consoleの「サイトマップ」に <code>https://nyafeed.app/sitemap.xml</code> を送信する（robots.txtにも明記済み）。</p>
 
 </div>
 

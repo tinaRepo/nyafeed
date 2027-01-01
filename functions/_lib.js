@@ -24,7 +24,13 @@ export const ICON_TAGS = `
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="120x120" href="/apple-touch-icon-120.png">
+<link rel="apple-touch-icon" sizes="152x152" href="/apple-touch-icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="/apple-touch-icon-167.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
+<meta name="msapplication-TileImage" content="/icon-192.png">
+<meta name="msapplication-TileColor" content="#ffffff">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
@@ -57,4 +63,12 @@ export const sanitizeXHandle = (value) => {
     if (typeof value !== 'string') return null
     const handle = value.trim().replace(/^@/, '')
     return /^[A-Za-z0-9_]{1,15}$/.test(handle) ? handle : null
+}
+
+// Google Search Console 所有権確認（HTMLタグ方式）用。
+// Pages環境変数 GOOGLE_SITE_VERIFICATION に確認コードを設定するとmetaを注入する。
+// DNS TXT方式で確認済みの場合は未設定でよい。
+export const googleSiteVerificationTag = (env) => {
+    const code = env?.GOOGLE_SITE_VERIFICATION
+    return code ? `<meta name="google-site-verification" content="${escapeHtml(code)}">` : ''
 }
