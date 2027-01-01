@@ -1,4 +1,6 @@
-export const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:3000'
+// 本番API（Cloudflare Workers）。ローカル開発時は EXPO_PUBLIC_API_BASE_URL で上書きする
+export const API_BASE_URL =
+    process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://nyafeed-api.amukat0823.workers.dev'
 
 export type ReactionKey = 'cute' | 'sniff' | 'healing' | 'pressure' | 'fluffy'
 
