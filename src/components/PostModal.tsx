@@ -2,7 +2,7 @@
 
 import { optimizeImage } from '../lib/imageOptimizer';
 import { getToastMessage } from '../lib/toastMessage'
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Modal,
@@ -18,6 +18,8 @@ import { Cat, Reactions } from '../types/cat';
 import ImagePickerComponent, { PickedImage } from './ImagePicker';
 import { uploadImage } from '../lib/upload';
 import { createPost } from '../lib/api';
+import { trackEvent } from '../lib/analytics';
+import { loadSavedXHandle, normalizeXHandle, sanitizeXHandle, saveXHandle } from '../lib/xHandle';
 
 const DEFAULT_REACTIONS: Reactions = {
     cute: 0,
@@ -43,9 +45,19 @@ type Props = {
 
 export default function PostModal({ visible, onClose, onSubmit }: Props) {
     const [comment, setComment] = useState('');
+    const [xHandleInput, setXHandleInput] = useState('');
+    const [xHandleError, setXHandleError] = useState('');
     const [pickedImage, setPickedImage] = useState<PickedImage | null>(null);
     const [commentError, setCommentError] = useState('');
     const [uploadState, setUploadState] = useState<UploadState>({ status: 'idle' });
+
+    // 前回入力したXアカウントを自動入力する（WebのみlocalStorage）
+    useEffect(() => {
+        if (visible) {
+            setXHandleInput(loadSavedXHandle());
+            setXHandleError('');
+        }
+    }, [visible]);
 
     const isLoading = uploadState.status !== 'idle'
         && uploadState.status !== 'error'
@@ -60,6 +72,13 @@ export default function PostModal({ visible, onClose, onSubmit }: Props) {
 
     const handleSubmit = async () => {
         // コメントは任意（写真だけ投稿可）
+        // Xアカウントも任意。入力がある場合のみ形式検証する（@あり/なし両対応）
+        const xHandle = normalizeXHandle(xHandleInput);
+        if (xHandle === undefined) {
+            setXHandleError('Xアカウントは英数字と_の1〜15文字で入力してください（@はあってもなくてもOK）');
+            return;
+        }
+        setXHandleError('');
 
         try {
             let imageUrl: string
@@ -75,13 +94,18 @@ export default function PostModal({ visible, onClose, onSubmit }: Props) {
             const created = await createPost({
                 image_url: imageUrl,
                 comment: comment.trim(),
+                ...(xHandle ? { x_handle: xHandle } : {}),
             })
+            saveXHandle(xHandle);
+            trackEvent('post_create', { has_x_handle: !!xHandle });
 
             setUploadState({ status: 'saving_post' })
             const newCat: Cat = {
                 id: created.id,
                 imageUrl: created.image_url,
                 comment: created.comment,
+                // APIレスポンスを優先し、未対応レスポンスの場合は入力値で補う
+                xHandle: sanitizeXHandle(created.x_handle) ?? xHandle,
                 reactions: { ...DEFAULT_REACTIONS },
             }
 
@@ -99,6 +123,7 @@ export default function PostModal({ visible, onClose, onSubmit }: Props) {
     const handleClose = () => {
         if (isLoading) return
         setComment('');
+        setXHandleError('');
         setPickedImage(null);
         setCommentError('');
         setUploadState({ status: 'idle' });
@@ -164,6 +189,32 @@ export default function PostModal({ visible, onClose, onSubmit }: Props) {
                                 <Text style={styles.charCount}>{comment.length} / 100</Text>
                             )}
                         </View>
+                    </View>
+
+                    {/* Xアカウント入力（任意） */}
+                    <View style={styles.section}>
+                        <Text style={styles.label}>Xアカウント（任意）</Text>
+                        <TextInput
+                            style={[styles.input, styles.xHandleInput, xHandleError ? styles.inputError : null]}
+                            value={xHandleInput}
+                            onChangeText={(text) => {
+                                setXHandleInput(text);
+                                if (xHandleError) setXHandleError('');
+                            }}
+                            placeholder="@your_account（空欄なら匿名のまま）"
+                            placeholderTextColor="#bbb"
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            maxLength={16}
+                            editable={!isLoading}
+                        />
+                        {xHandleError ? (
+                            <Text style={[styles.errorText, styles.xHandleNote]}>{xHandleError}</Text>
+                        ) : (
+                            <Text style={styles.xHandleNote}>
+                                入力は任意です。匿名のまま投稿できます。入力すると本人確認なしでそのまま表示されます。
+                            </Text>
+                        )}
                     </View>
 
                     {/* エラー表示 */}
@@ -255,6 +306,16 @@ const styles = StyleSheet.create({
         backgroundColor: '#fafafa',
         minHeight: 80,
         textAlignVertical: 'top',
+    },
+    xHandleInput: {
+        minHeight: 0,
+        textAlignVertical: 'center',
+    },
+    xHandleNote: {
+        fontSize: 11,
+        color: '#999',
+        marginTop: 6,
+        lineHeight: 16,
     },
     inputError: {
         borderColor: '#ef4444',

@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Cat, ReactionKey, Reactions } from '../types/cat';
 import ReactionBar from './ReactionBar';
 import CatImageDetail from './CatImageDetail';
 import ReportModal from './ReportModal';
 import { ReactionMasterItem } from '../lib/api';
+import { trackEvent } from '../lib/analytics';
+import { sanitizeXHandle } from '../lib/xHandle';
 
 type Props = {
     cat: Cat;
@@ -24,20 +26,34 @@ export default function CatCard({ cat, reactionMaster, onError, rank }: Props) {
 
     const shareUrl = `https://nyafeed.app/p/${cat.id}`;
     const shareText = cat.comment ? `${cat.comment} 🐾` : 'かわいい猫を見つけた 🐾';
+    const xHandle = sanitizeXHandle(cat.xHandle);
 
-    // Xでシェア: intent URLで hashtags=NyaFeed と個別投稿URLを渡す。
-    // #NyaFeed が自動で付き、URLのOGPカード（猫写真）も表示される。
+    // Xでシェア: #NyaFeed は text 内に入れ、url パラメータを末尾に置く。
+    // hashtags パラメータを使うとURLが本文末尾でなくなり、XがURLをカードに
+    // 置き換えて隠さず本文にURLが残ってしまうため使わない。
+    // URL自体はOGPカード（猫写真）生成に必要なため残す。
     // （Web Share経由だとX側でtextが落ちることがあるため、明示ボタンで直接開く）
     const handleShareX = () => {
+        trackEvent('share_x', { post_id: cat.id });
         const intent = 'https://x.com/intent/post'
-            + `?text=${encodeURIComponent(shareText)}`
-            + '&hashtags=NyaFeed'
+            + `?text=${encodeURIComponent(`${shareText} #NyaFeed`)}`
             + `&url=${encodeURIComponent(shareUrl)}`;
         (globalThis as any).open?.(intent, '_blank');
     };
 
+    const handleOpenXProfile = () => {
+        if (!xHandle) return;
+        const url = `https://x.com/${xHandle}`;
+        if (Platform.OS === 'web') {
+            (globalThis as any).open?.(url, '_blank', 'noopener,noreferrer');
+        } else {
+            Linking.openURL(url).catch(() => {});
+        }
+    };
+
     // 汎用シェア（Web Share API → クリップボードコピー → X投稿画面）
     const handleShare = async () => {
+        trackEvent('share_generic', { post_id: cat.id });
         const text = `${shareText} #NyaFeed`;
         const nav = (globalThis as any).navigator;
         try {
@@ -123,6 +139,15 @@ export default function CatCard({ cat, reactionMaster, onError, rank }: Props) {
                 </TouchableOpacity>
             </View>
 
+            {/* Xアカウント（任意入力・本人確認なしで表示） */}
+            {xHandle && (
+                <View style={styles.handleRow}>
+                    <TouchableOpacity onPress={handleOpenXProfile}>
+                        <Text style={styles.handleText}>@{xHandle}</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
+
             {/* リアクション */}
             <ReactionBar
                 postId={cat.id}
@@ -188,6 +213,15 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: '#333',
         lineHeight: 20,
+    },
+    handleRow: {
+        paddingHorizontal: 14,
+        paddingBottom: 8,
+    },
+    handleText: {
+        fontSize: 13,
+        color: '#f97316',
+        fontWeight: '600',
     },
     rankBadge: {
         position: 'absolute',

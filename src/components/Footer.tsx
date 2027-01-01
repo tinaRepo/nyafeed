@@ -13,7 +13,10 @@ export default function Footer({ onTerms, onPrivacy, onAdmin, onContact }: Props
 
     return (
         <View style={styles.footer}>
-            <Text style={styles.copy}>© 2026 NyaFeed</Text>
+            <Text style={styles.description}>
+                NyaFeedは、かわいい猫の写真だけが流れる匿名掲示板です。登録・フォロー・DMなしで、猫を眺めてリアクションしたり、自分の猫を匿名で投稿したりできます。
+            </Text>
+            <Text style={styles.copy}>© 2026 NyaFeed v1.0.1</Text>
             <View style={styles.links}>
                 <TouchableOpacity onPress={onTerms}>
                     <Text style={styles.link}>利用規約</Text>
@@ -48,6 +51,12 @@ const styles = StyleSheet.create({
         backgroundColor: '#fafafa',
         alignItems: 'center',
         gap: 6,
+    },
+    description: {
+        fontSize: 12,
+        color: '#999',
+        lineHeight: 18,
+        textAlign: 'center',
     },
     copy: {
         fontSize: 11,
