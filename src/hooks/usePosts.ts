@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getPosts } from '../lib/api'
+import { getPosts, getDailyPost } from '../lib/api'
 import { Cat, Reactions } from '../types/cat'
 
 const LIMIT = 10
@@ -39,11 +39,14 @@ type FetchState =
     | { status: 'error'; message: string }
     | { status: 'success' }
 
+export type FeedMode = 'new' | 'ranking' | 'daily'
+
 type UsePostsOptions = {
     onError?: (message: string) => void
+    mode?: FeedMode
 }
 
-export const usePosts = ({ onError }: UsePostsOptions = {}) => {
+export const usePosts = ({ onError, mode = 'new' }: UsePostsOptions = {}) => {
     const [cats, setCats] = useState<Cat[]>([])
     const [fetchState, setFetchState] = useState<FetchState>({ status: 'idle' })
     const [hasMore, setHasMore] = useState(true)
@@ -58,10 +61,17 @@ export const usePosts = ({ onError }: UsePostsOptions = {}) => {
         setFetchState({ status: 'loading' })
 
         try {
-            const data = await getPosts(0, LIMIT)
-            setCats(data.map(toCat))
-            offsetRef.current = data.length
-            setHasMore(data.length === LIMIT)
+            if (mode === 'daily') {
+                const daily = await getDailyPost()
+                setCats([toCat(daily)])
+                offsetRef.current = 1
+                setHasMore(false)
+            } else {
+                const data = await getPosts(0, LIMIT, mode === 'ranking' ? 'ranking' : undefined)
+                setCats(data.map(toCat))
+                offsetRef.current = data.length
+                setHasMore(data.length === LIMIT)
+            }
             setFetchState({ status: 'success' })
         } catch (e) {
             const message = e instanceof Error ? e.message : '取得に失敗しました'
@@ -70,7 +80,7 @@ export const usePosts = ({ onError }: UsePostsOptions = {}) => {
         } finally {
             isFetchingRef.current = false
         }
-    }, [onError])
+    }, [onError, mode])
 
     // 投稿後の再取得
     const refreshPosts = useCallback(async () => {
@@ -79,7 +89,15 @@ export const usePosts = ({ onError }: UsePostsOptions = {}) => {
         setFetchState({ status: 'refreshing' })
 
         try {
-            const data = await getPosts(0, LIMIT)
+            if (mode === 'daily') {
+                const daily = await getDailyPost()
+                setCats([toCat(daily)])
+                offsetRef.current = 1
+                setHasMore(false)
+                setFetchState({ status: 'success' })
+                return
+            }
+            const data = await getPosts(0, LIMIT, mode === 'ranking' ? 'ranking' : undefined)
             setCats(data.map(toCat))       // 上書き（追記ではない）
             offsetRef.current = data.length
             setHasMore(data.length === LIMIT)
@@ -92,7 +110,7 @@ export const usePosts = ({ onError }: UsePostsOptions = {}) => {
         } finally {
             isFetchingRef.current = false
         }
-    }, [onError])
+    }, [onError, mode])
 
     // 追加取得
     const fetchMore = useCallback(async () => {
@@ -103,7 +121,7 @@ export const usePosts = ({ onError }: UsePostsOptions = {}) => {
         setFetchState({ status: 'loadingMore' })
 
         try {
-            const data = await getPosts(offsetRef.current, LIMIT)
+            const data = await getPosts(offsetRef.current, LIMIT, mode === 'ranking' ? 'ranking' : undefined)
             setCats((prev) => [...prev, ...data.map(toCat)])
             offsetRef.current += data.length
             setHasMore(data.length === LIMIT)
@@ -115,7 +133,7 @@ export const usePosts = ({ onError }: UsePostsOptions = {}) => {
         } finally {
             isFetchingRef.current = false
         }
-    }, [hasMore, onError])
+    }, [hasMore, onError, mode])
 
     const addPost = useCallback((cat: Cat) => {
         setCats((prev) => [cat, ...prev])

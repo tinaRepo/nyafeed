@@ -10,15 +10,53 @@ type Props = {
     cat: Cat;
     reactionMaster: ReactionMasterItem[];
     onError?: (message: string) => void;
+    rank?: number;  // ランキング表示時の順位
 };
 
-export default function CatCard({ cat, reactionMaster, onError }: Props) {
+export default function CatCard({ cat, reactionMaster, onError, rank }: Props) {
     const [reactions, setReactions] = useState<Reactions>({ ...cat.reactions });
     const [activeKeys, setActiveKeys] = useState<Set<ReactionKey>>(new Set());
     const [detailVisible, setDetailVisible] = useState(false);
     const [reportVisible, setReportVisible] = useState(false);
     const [imgError, setImgError] = useState(false);
     const [isReported, setIsReported] = useState(false);  // 通報後に非表示
+    const [copied, setCopied] = useState(false);
+
+    const shareUrl = `https://nyafeed.app/p/${cat.id}`;
+    const shareText = cat.comment ? `${cat.comment} 🐾` : 'かわいい猫を見つけた 🐾';
+
+    // Xでシェア: intent URLで hashtags=NyaFeed と個別投稿URLを渡す。
+    // #NyaFeed が自動で付き、URLのOGPカード（猫写真）も表示される。
+    // （Web Share経由だとX側でtextが落ちることがあるため、明示ボタンで直接開く）
+    const handleShareX = () => {
+        const intent = 'https://x.com/intent/post'
+            + `?text=${encodeURIComponent(shareText)}`
+            + '&hashtags=NyaFeed'
+            + `&url=${encodeURIComponent(shareUrl)}`;
+        (globalThis as any).open?.(intent, '_blank');
+    };
+
+    // 汎用シェア（Web Share API → クリップボードコピー → X投稿画面）
+    const handleShare = async () => {
+        const text = `${shareText} #NyaFeed`;
+        const nav = (globalThis as any).navigator;
+        try {
+            if (nav?.share) {
+                await nav.share({ title: 'NyaFeed', text, url: shareUrl });
+                return;
+            }
+            if (nav?.clipboard?.writeText) {
+                await nav.clipboard.writeText(`${text} ${shareUrl}`);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+                return;
+            }
+            throw new Error('share not supported');
+        } catch (e: any) {
+            if (e?.name === 'AbortError') return;  // ユーザーがキャンセル
+            handleShareX();
+        }
+    };
 
     // 通報済みは表示しない
     if (isReported) return null
@@ -42,6 +80,15 @@ export default function CatCard({ cat, reactionMaster, onError }: Props) {
 
     return (
         <View style={styles.card}>
+            {/* ランキング順位バッジ */}
+            {rank !== undefined && (
+                <View style={styles.rankBadge}>
+                    <Text style={styles.rankBadgeText}>
+                        {rank === 1 ? '👑 1位' : rank === 2 ? '🥈 2位' : rank === 3 ? '🥉 3位' : `${rank}位`}
+                    </Text>
+                </View>
+            )}
+
             {/* 画像 */}
             <TouchableOpacity onPress={() => setDetailVisible(true)} activeOpacity={0.95}>
                 {imgError ? (
@@ -59,9 +106,15 @@ export default function CatCard({ cat, reactionMaster, onError }: Props) {
                 )}
             </TouchableOpacity>
 
-            {/* コメント + 通報ボタン */}
+            {/* コメント + シェア/通報ボタン */}
             <View style={styles.commentRow}>
-                <Text style={styles.comment}>{cat.comment}</Text>
+                <Text style={styles.comment}>{cat.comment || '🐱'}</Text>
+                <TouchableOpacity style={styles.xShareBtn} onPress={handleShareX}>
+                    <Text style={styles.xShareBtnText}>𝕏 シェア</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.shareBtn} onPress={handleShare}>
+                    <Text style={styles.shareBtnText}>{copied ? 'コピー済み✓' : '🔗'}</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                     style={styles.reportBtn}
                     onPress={() => setReportVisible(true)}
@@ -135,6 +188,41 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: '#333',
         lineHeight: 20,
+    },
+    rankBadge: {
+        position: 'absolute',
+        top: 10,
+        left: 10,
+        zIndex: 1,
+        backgroundColor: 'rgba(249,115,22,0.92)',
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+    },
+    rankBadgeText: {
+        color: '#fff',
+        fontSize: 13,
+        fontWeight: 'bold',
+    },
+    xShareBtn: {
+        backgroundColor: '#000',
+        borderRadius: 999,
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+    },
+    xShareBtnText: {
+        fontSize: 13,
+        color: '#fff',
+        fontWeight: '600',
+    },
+    shareBtn: {
+        paddingTop: 4,
+        paddingHorizontal: 6,
+    },
+    shareBtnText: {
+        fontSize: 13,
+        color: '#f97316',
+        fontWeight: '600',
     },
     reportBtn: {
         paddingTop: 2,
