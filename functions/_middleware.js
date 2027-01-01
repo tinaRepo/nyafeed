@@ -48,6 +48,7 @@ const headTags = (hostname) => `
 <meta name="twitter:image" content="https://nyafeed.app/ogp.jpg">
 <meta name="twitter:image:alt" content="NyaFeed｜猫だけ匿名掲示板">
 ${ICON_TAGS}
+<style>html,body{background:#fff}</style>
 <script type="application/ld+json">${JSON_LD}</script>
 ${gaTags(hostname)}
 `
@@ -76,6 +77,17 @@ export async function onRequest(context) {
         .on('title', {
             element(element) {
                 element.setInnerContent(SITE_TITLE)
+            },
+        })
+        // viewport-fit=cover で env(safe-area-inset-*) を有効化し、
+        // PWA(standalone)でヘッダーがステータスバー領域へ食い込まないようにする。
+        // 既存metaの書き換えのみ（重複させない）。
+        .on('meta[name="viewport"]', {
+            element(element) {
+                element.setAttribute(
+                    'content',
+                    'width=device-width, initial-scale=1, viewport-fit=cover',
+                )
             },
         })
         .on('meta[name="description"]', {
