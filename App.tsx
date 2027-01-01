@@ -20,7 +20,7 @@ import CatCard from './src/components/CatCard';
 import PostModal from './src/components/PostModal';
 import Toast from './src/components/Toast';
 import EmptyFeed from './src/components/EmptyFeed';
-import { usePosts } from './src/hooks/usePosts';
+import { usePosts, FeedMode } from './src/hooks/usePosts';
 import { Cat } from './src/types/cat';
 import { useReactionMaster } from './src/hooks/useReactionMaster';
 import Footer from './src/components/Footer';
@@ -35,6 +35,7 @@ type Screen = 'feed' | 'terms' | 'privacy' | 'admin' | 'contact'
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('feed')
+  const [feedMode, setFeedMode] = useState<FeedMode>('new')
   const [modalVisible, setModalVisible] = useState(false);
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState('投稿しました 🐾')
@@ -52,7 +53,7 @@ export default function App() {
     fetchPosts,
     fetchMore,
     refreshPosts,
-  } = usePosts({ onError: showErrorToast })
+  } = usePosts({ onError: showErrorToast, mode: feedMode })
   const { reactionMaster } = useReactionMaster()
 
   const scrollViewRef = useRef<ScrollView>(null)
@@ -67,6 +68,7 @@ export default function App() {
 
   const handleSubmit = async (newCat: Cat, toastMsg: string) => {
     setModalVisible(false)
+    if (feedMode !== 'new') setFeedMode('new')
     await refreshPosts()
     scrollViewRef.current?.scrollTo({ y: 0, animated: true })
     setToastMessage(toastMsg)
@@ -141,12 +143,25 @@ export default function App() {
           />
         }
       >
-        {cats.map((cat) => (
+        {feedMode === 'daily' && cats.length > 0 && (
+          <View style={styles.dailyBanner}>
+            <Text style={styles.dailyBannerTitle}>🌅 今日の猫</Text>
+            <Text style={styles.dailyBannerSub}>毎日0時に別の猫に入れ替わります。明日も見に来てにゃ🐾</Text>
+          </View>
+        )}
+        {feedMode === 'ranking' && cats.length > 0 && (
+          <View style={styles.dailyBanner}>
+            <Text style={styles.dailyBannerTitle}>🏆 リアクションランキング</Text>
+            <Text style={styles.dailyBannerSub}>みんなに愛された猫たちです</Text>
+          </View>
+        )}
+        {cats.map((cat, index) => (
           <CatCard
             key={cat.id}
             cat={cat}
             reactionMaster={reactionMaster}
             onError={showErrorToast}
+            rank={feedMode === 'ranking' ? index + 1 : undefined}
           />
         ))}
         {renderFooter()}
@@ -212,6 +227,23 @@ export default function App() {
               onRefresh={handleRefresh}
               isRefreshing={isRefreshing}
             />
+            <View style={styles.tabBar}>
+              {([
+                { key: 'new', label: '🆕 新着' },
+                { key: 'ranking', label: '🏆 ランキング' },
+                { key: 'daily', label: '🌅 今日の猫' },
+              ] as { key: FeedMode; label: string }[]).map((tab) => (
+                <TouchableOpacity
+                  key={tab.key}
+                  style={[styles.tab, feedMode === tab.key && styles.tabActive]}
+                  onPress={() => setFeedMode(tab.key)}
+                >
+                  <Text style={[styles.tabText, feedMode === tab.key && styles.tabTextActive]}>
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
             {renderContent()}
             {/* フッター（フィード末尾に表示） */}
             <Footer
@@ -260,6 +292,49 @@ const styles = StyleSheet.create({
       maxWidth: 480,
       boxShadow: '0 0 20px rgba(0,0,0,0.1)',
     } : {}),
+  },
+  tabBar: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  tab: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#f3f4f6',
+  },
+  tabActive: {
+    backgroundColor: '#f97316',
+  },
+  tabText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#666',
+  },
+  tabTextActive: {
+    color: '#fff',
+  },
+  dailyBanner: {
+    marginHorizontal: 16,
+    marginBottom: 4,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#ffedd5',
+  },
+  dailyBannerTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#9a3412',
+    marginBottom: 4,
+  },
+  dailyBannerSub: {
+    fontSize: 13,
+    color: '#c2410c',
   },
   feed: {
     flex: 1,

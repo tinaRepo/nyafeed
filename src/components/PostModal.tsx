@@ -59,10 +59,7 @@ export default function PostModal({ visible, onClose, onSubmit }: Props) {
                 : '投稿を保存中…'
 
     const handleSubmit = async () => {
-        if (!comment.trim()) {
-            setCommentError('コメントを入力してください');
-            return;
-        }
+        // コメントは任意（写真だけ投稿可）
 
         try {
             let imageUrl: string
@@ -145,7 +142,7 @@ export default function PostModal({ visible, onClose, onSubmit }: Props) {
 
                     {/* コメント入力 */}
                     <View style={styles.section}>
-                        <Text style={styles.label}>コメント *</Text>
+                        <Text style={styles.label}>コメント（任意）</Text>
                         <TextInput
                             style={[styles.input, commentError ? styles.inputError : null]}
                             value={comment}
@@ -153,7 +150,7 @@ export default function PostModal({ visible, onClose, onSubmit }: Props) {
                                 setComment(text);
                                 if (commentError) setCommentError('');
                             }}
-                            placeholder="この子についてひとこと…"
+                            placeholder="この子についてひとこと…（写真だけでもOK）"
                             placeholderTextColor="#bbb"
                             multiline
                             numberOfLines={3}
@@ -187,10 +184,10 @@ export default function PostModal({ visible, onClose, onSubmit }: Props) {
                     <TouchableOpacity
                         style={[
                             styles.submitBtn,
-                            (!comment.trim() || isLoading) && styles.submitBtnDisabled,
+                            (!pickedImage || isLoading) && styles.submitBtnDisabled,
                         ]}
                         onPress={handleSubmit}
-                        disabled={!comment.trim() || isLoading}
+                        disabled={!pickedImage || isLoading}
                     >
                         {isLoading ? (
                             <View style={styles.loadingRow}>

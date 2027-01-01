@@ -92,14 +92,24 @@ const handleApiError = async (res: Response): Promise<never> => {
 
 export type ReportReasonValue = typeof REPORT_REASONS[number]['value']
 
-// GET /posts
+// GET /posts（sort='ranking'でリアクション多い順）
 export const getPosts = async (
     offset = 0,
     limit = 10,
+    sort?: 'ranking',
 ): Promise<PostResponse[]> => {
+    const query = sort ? `&sort=${sort}` : ''
     const res = await fetch(
-        `${API_BASE_URL}/posts?offset=${offset}&limit=${limit}`
+        `${API_BASE_URL}/posts?offset=${offset}&limit=${limit}${query}`
     )
+    if (!res.ok) await handleApiError(res)
+    return res.json()
+}
+
+// GET /posts/daily（今日の猫・日替わり）
+export type DailyPostResponse = PostResponse & { daily_date: string }
+export const getDailyPost = async (): Promise<DailyPostResponse> => {
+    const res = await fetch(`${API_BASE_URL}/posts/daily`)
     if (!res.ok) await handleApiError(res)
     return res.json()
 }
