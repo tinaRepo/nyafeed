@@ -2,7 +2,7 @@
 // Expo Webの生成HTMLにはog:*やmanifestリンク等が出力されないため補う。
 // _routes.json の include（/ , /p/*, /sitemap.xml）の範囲でのみ実行される。
 // /p/:id は functions/p/[id].js が自前でheadを組み立てるため、ここではトップのみ対象。
-import { ICON_TAGS, SITE_DESCRIPTION, SITE_TITLE, apiBase, escapeHtml, gaTags } from './_lib.js'
+import { ICON_TAGS, SITE_DESCRIPTION, SITE_TITLE, apiBase, escapeHtml, gaTags, googleSiteVerificationTag } from './_lib.js'
 
 const JSON_LD = JSON.stringify({
     '@context': 'https://schema.org',
@@ -27,7 +27,7 @@ const JSON_LD = JSON.stringify({
     ],
 })
 
-const headTags = (hostname) => `
+const headTags = (hostname, env) => `
 <meta name="description" content="${SITE_DESCRIPTION}">
 <meta name="keywords" content="猫,猫画像,猫写真,猫の写真,猫掲示板,猫写真掲示板,匿名掲示板,猫投稿,猫好き,癒し">
 <meta name="robots" content="index,follow">
@@ -51,6 +51,7 @@ ${ICON_TAGS}
 <style>html,body{background:#fff}</style>
 <script type="application/ld+json">${JSON_LD}</script>
 ${gaTags(hostname)}
+${googleSiteVerificationTag(env)}
 `
 
 // JS無効環境・クローラー向けの可視説明文（アプリ内フッターの説明と同内容。隠しテキストにはしない）
@@ -118,7 +119,7 @@ export async function onRequest(context) {
         })
         .on('head', {
             element(element) {
-                element.append(headTags(url.hostname), { html: true })
+                element.append(headTags(url.hostname, context.env), { html: true })
             },
         })
         .on('body', {
