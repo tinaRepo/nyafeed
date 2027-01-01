@@ -37,7 +37,10 @@ export default function Header({ onPost, onRefresh, isRefreshing }: Props) {
 const styles = StyleSheet.create({
     header: {
         width: '100%',
-        paddingVertical: 14,
+        // PWA(standalone)で上部のぼかし/オーバーレイに埋もれないよう前面に置く
+        position: 'relative',
+        zIndex: 10,
+        paddingVertical: 10,
         paddingHorizontal: 20,
         backgroundColor: '#fff',
         borderBottomWidth: 1,
@@ -57,9 +60,10 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     refreshBtn: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        // タップ領域は最低44px確保（PWAで押しにくい対策）
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         borderWidth: 1,
         borderColor: '#e0e0e0',
         alignItems: 'center',
@@ -72,9 +76,11 @@ const styles = StyleSheet.create({
     },
     postBtn: {
         backgroundColor: '#f97316',
+        minHeight: 44,
+        justifyContent: 'center',
         paddingVertical: 7,
         paddingHorizontal: 16,
-        borderRadius: 20,
+        borderRadius: 22,
     },
     postBtnText: {
         color: '#fff',

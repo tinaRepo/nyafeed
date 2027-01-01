@@ -34,7 +34,7 @@
       "display": "standalone",
       "lang": "ja",
       "meta": {
-        "viewport": "width=device-width, initial-scale=1, shrink-to-fit=no",
+        "viewport": "width=device-width, initial-scale=1, viewport-fit=cover",
         "og:title": "NyaFeed｜猫だけ匿名掲示板",
         "og:description": "NyaFeedは、かわいい猫の写真だけが流れる匿名掲示板です。登録・フォロー・DMなしで、猫を眺めてリアクションしたり、自分の猫を匿名で投稿したりできます。ただ猫を眺めるための癒し空間です。",
         "og:type": "website",

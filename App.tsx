@@ -292,7 +292,10 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Platform.OS === 'web' ? '#e5e5e5' : '#fff',
+    // PWA(standalone)のステータスバー直下(inset領域)がグレーの帯になって
+    // ぼかし/グラデーションのように見えないよう、ヘッダーと同じ白にする。
+    // デスクトップの左右グレーは webWrapper 側で維持される。
+    backgroundColor: '#fff',
   },
   webWrapper: {
     flex: 1,
