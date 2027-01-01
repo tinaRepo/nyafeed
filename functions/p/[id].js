@@ -25,7 +25,7 @@ export async function onRequestGet(context) {
     const title = `${comment} | NyaFeed`
     const description = 'NyaFeedは、猫画像だけが流れる匿名掲示板です。フォローなし、DMなし、ただ猫を眺めるための癒し空間。'
     const reactionTotal = Object.values(post.reactions || {}).reduce((a, b) => a + b, 0)
-    const shareText = encodeURIComponent(`${comment} 🐾 #NyaFeed`)
+    const shareText = encodeURIComponent(`${comment} 🐾`)
     const shareUrl = encodeURIComponent(pageUrl)
     const jsonLd = JSON.stringify({
         '@context': 'https://schema.org',
@@ -85,7 +85,7 @@ export async function onRequestGet(context) {
       <p class="meta">リアクション ${reactionTotal}件</p>
       <div class="actions">
         <a class="btn primary" href="/">もっと猫を見る</a>
-        <a class="btn ghost" href="https://twitter.com/intent/tweet?text=${shareText}&url=${shareUrl}" target="_blank" rel="noopener">Xでシェア</a>
+        <a class="btn ghost" href="https://x.com/intent/post?text=${shareText}&hashtags=NyaFeed&url=${shareUrl}" target="_blank" rel="noopener">Xでシェア</a>
       </div>
     </div>
   </main>
