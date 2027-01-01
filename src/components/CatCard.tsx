@@ -19,6 +19,31 @@ export default function CatCard({ cat, reactionMaster, onError }: Props) {
     const [reportVisible, setReportVisible] = useState(false);
     const [imgError, setImgError] = useState(false);
     const [isReported, setIsReported] = useState(false);  // 通報後に非表示
+    const [copied, setCopied] = useState(false);
+
+    // 個別投稿ページのURLをシェア（Web Share API → クリップボード → X投稿画面）
+    const handleShare = async () => {
+        const url = `https://nyafeed.app/p/${cat.id}`;
+        const text = cat.comment ? `${cat.comment} 🐾 #NyaFeed` : 'かわいい猫を見つけた 🐾 #NyaFeed';
+        const nav = (globalThis as any).navigator;
+        try {
+            if (nav?.share) {
+                await nav.share({ title: 'NyaFeed', text, url });
+                return;
+            }
+            if (nav?.clipboard?.writeText) {
+                await nav.clipboard.writeText(url);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+                return;
+            }
+            throw new Error('share not supported');
+        } catch (e: any) {
+            if (e?.name === 'AbortError') return;  // ユーザーがキャンセル
+            const intent = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+            (globalThis as any).open?.(intent, '_blank');
+        }
+    };
 
     // 通報済みは表示しない
     if (isReported) return null
@@ -59,9 +84,12 @@ export default function CatCard({ cat, reactionMaster, onError }: Props) {
                 )}
             </TouchableOpacity>
 
-            {/* コメント + 通報ボタン */}
+            {/* コメント + シェア/通報ボタン */}
             <View style={styles.commentRow}>
                 <Text style={styles.comment}>{cat.comment}</Text>
+                <TouchableOpacity style={styles.shareBtn} onPress={handleShare}>
+                    <Text style={styles.shareBtnText}>{copied ? 'コピー済み✓' : '🔗 シェア'}</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                     style={styles.reportBtn}
                     onPress={() => setReportVisible(true)}
@@ -135,6 +163,15 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: '#333',
         lineHeight: 20,
+    },
+    shareBtn: {
+        paddingTop: 2,
+        paddingHorizontal: 6,
+    },
+    shareBtnText: {
+        fontSize: 13,
+        color: '#f97316',
+        fontWeight: '600',
     },
     reportBtn: {
         paddingTop: 2,
