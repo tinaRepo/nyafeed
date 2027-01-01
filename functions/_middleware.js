@@ -35,6 +35,10 @@ const headTags = (hostname, env) => `
 <meta property="og:site_name" content="NyaFeed">
 <meta property="og:title" content="${SITE_TITLE}">
 <meta property="og:description" content="${SITE_DESCRIPTION}">
+<meta property="og:image" content="https://nyafeed.app/ogp-square.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="1200">
+<meta property="og:image:alt" content="${SITE_TITLE}">
 <meta property="og:image" content="https://nyafeed.app/ogp.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">

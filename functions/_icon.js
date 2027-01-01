@@ -2401,6 +2401,9 @@ export const iconResponse = (size = 180) =>
     new Response(iconBytes(ICONS[size] ? size : 180), {
         headers: {
             'Content-Type': 'image/png',
+            'Content-Length': String(iconBytes(ICONS[size] ? size : 180).byteLength),
             'Cache-Control': 'public, max-age=86400',
+            'Access-Control-Allow-Origin': '*',
+            'Cross-Origin-Resource-Policy': 'cross-origin',
         },
     })
