@@ -19,6 +19,7 @@ import Header from './src/components/Header';
 import CatCard from './src/components/CatCard';
 import PostModal from './src/components/PostModal';
 import Toast from './src/components/Toast';
+import BackToTopButton from './src/components/BackToTopButton';
 import EmptyFeed from './src/components/EmptyFeed';
 import { usePosts, FeedMode } from './src/hooks/usePosts';
 import { Cat } from './src/types/cat';
@@ -43,6 +44,8 @@ export default function App() {
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
   // 投稿完了トーストから𝕏シェアを誘導するための直近投稿
   const [lastPostedCat, setLastPostedCat] = useState<Cat | null>(null);
+  // スクロール位置が下がったら「トップへ戻る」ボタンを表示する
+  const [showBackToTop, setShowBackToTop] = useState(false);
   // エラーToastを表示する共通関数
   const showErrorToast = useCallback((message: string) => {
     setToastMessage(message)
@@ -82,6 +85,7 @@ export default function App() {
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent
+    setShowBackToTop(contentOffset.y > 600)
     const distanceFromBottom =
       contentSize.height - contentOffset.y - layoutMeasurement.height
     if (distanceFromBottom < LOAD_MORE_THRESHOLD) fetchMore()
@@ -137,7 +141,7 @@ export default function App() {
         style={styles.feed}
         contentContainerStyle={styles.feedContent}
         onScroll={handleScroll}
-        scrollEventThrottle={200}
+        scrollEventThrottle={100}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -255,6 +259,10 @@ export default function App() {
               onPrivacy={() => setScreen('privacy')}
               onAdmin={() => setScreen('admin')}
               onContact={() => setScreen('contact')}
+            />
+            <BackToTopButton
+              visible={showBackToTop}
+              onPress={() => scrollViewRef.current?.scrollTo({ y: 0, animated: true })}
             />
             <PostModal
               visible={modalVisible}
