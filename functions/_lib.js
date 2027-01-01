@@ -11,15 +11,20 @@ export const SITE_DESCRIPTION =
     'NyaFeedは、かわいい猫の写真だけが流れる匿名掲示板です。登録・フォロー・DMなしで、猫を眺めてリアクションしたり、自分の猫を匿名で投稿したりできます。ただ猫を眺めるための癒し空間です。'
 
 // iOS共有シート/ホーム画面・Androidホーム画面で猫アイコンが出るためのリンク群。
+// ?v=2 は、アイコン設置前にPWA追加/共有した端末の古いアイコンキャッシュ（汎用コンパス）を
+// 回避するためのキャッシュバスター。theme-colorは白いヘッダーに合わせ白（オレンジだと
+// iOSの上部バー/ぼかし帯がオレンジに色付き、ヘッダーに被って見える）。
 // favicon.ico は Expo が assets/favicon.png から生成し 16/32px を含む。
 // （32px PNG単体はバイナリのため push-files で追加できず、icoで代替）
 export const ICON_TAGS = `
-<link rel="icon" href="/favicon.ico" sizes="32x32">
-<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
-<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#f97316">
+<link rel="icon" href="/favicon.ico?v=2" sizes="32x32">
+<link rel="shortcut icon" href="/favicon.ico?v=2">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=2">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
+<link rel="apple-touch-icon-precomposed" sizes="180x180" href="/apple-touch-icon.png?v=2">
+<link rel="manifest" href="/manifest.json?v=2">
+<meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -40,7 +45,7 @@ export const gaTags = (hostname) => {
   function gtag(){dataLayer.push(arguments);}
   window.gtag = gtag;
   gtag('js', new Date());
-  gtag('config', '${GA_MEASUREMENT_ID}');
+  gtag('config', '${GA_MEASUREMENT_ID}', { send_page_view: true });
 </script>
 `
 }

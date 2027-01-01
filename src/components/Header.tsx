@@ -1,4 +1,21 @@
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
+// PWA(standalone)かどうか。iOSはstandalone時に画面上端へぼかしグラデーション帯を
+// 重ねるため、その分ヘッダー内容を下げる（通常ブラウザでは余白を足さない）。
+const useIsStandalone = () => {
+    const [standalone, setStandalone] = useState(false);
+    useEffect(() => {
+        if (Platform.OS !== 'web') return;
+        const mq = (globalThis as any).matchMedia?.('(display-mode: standalone)');
+        const update = () =>
+            setStandalone(Boolean(mq?.matches || (globalThis as any).navigator?.standalone));
+        update();
+        mq?.addEventListener?.('change', update);
+        return () => mq?.removeEventListener?.('change', update);
+    }, []);
+    return standalone;
+};
 
 type Props = {
     onPost: () => void;
@@ -7,8 +24,9 @@ type Props = {
 };
 
 export default function Header({ onPost, onRefresh, isRefreshing }: Props) {
+    const isStandalone = useIsStandalone();
     return (
-        <View style={styles.header}>
+        <View style={[styles.header, isStandalone && styles.headerStandalone]}>
             <Text style={styles.title}>🐾 NyaFeed</Text>
 
             <View style={styles.actions}>
@@ -48,6 +66,10 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+    },
+    headerStandalone: {
+        // iOS PWAの上部ぼかし帯を避ける追加余白（safe-area-inset-topに加算される）
+        paddingTop: 34,
     },
     title: {
         fontSize: 20,

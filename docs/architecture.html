@@ -284,6 +284,9 @@ npm run db:migrate:local</code></pre>
 <tr><td>Xシェアで本文にURLが残る（カード化されない）</td><td>X intent の <code>hashtags</code> パラメータを使うとURLが本文末尾でなくなり、XがURLをカードに置き換えて隠さない。対策: <code>#NyaFeed</code> は <code>text</code> 内に入れ、<code>url</code> パラメータを末尾に置く（text+urlのみ）。URL自体はカード生成に必要なので消さない。</td></tr>
 <tr><td>devプレビューに変更が反映されない</td><td>Pagesのビルドに数分かかる。デプロイ完了を待ってから確認。ブラウザ/CDNキャッシュの可能性もあるため、manifest等の静的ファイルは時間を置いて再確認。</td></tr>
 <tr><td>GAがdevプレビューで計測されてしまう / 本番で計測されない</td><td>GAタグはmiddlewareがホスト名 <code>nyafeed.app</code> のみに注入する設計。devで出ないのが正しく、本番で出ない場合はmiddlewareと <code>_routes.json</code> を確認。</td></tr>
+<tr><td>GA4に「データはまだありません」と出る</td><td>タグ設置直後は標準レポートへの反映に24〜48時間かかることがある。まずGA4「レポート→リアルタイム」で本番サイトを開いた状態でアクティブユーザーが出るか確認する（リアルタイムは数分以内）。PWA（ホーム画面追加）から開いている場合は、追加時点の古いHTMLがキャッシュされていることがあるため、PWAを完全終了して再起動、改善しなければホーム画面から削除して再追加する。</td></tr>
+<tr><td>iOS共有シート/ホーム画面のアイコンが汎用（コンパス）になる</td><td>apple-touch-icon（180x180・不透過PNG）とmanifestは設定済み。アイコン設置前にPWA追加/共有した端末では古いアイコンがキャッシュされるため、アイコンURLに <code>?v=</code> のキャッシュバスターを付けている。それでも直らない端末はホーム画面から削除して再追加する。</td></tr>
+<tr><td>PWAでヘッダー上部にぼかし/色付き帯が被る</td><td>iOSがstandalone時に上端へぼかしグラデーションを重ねる仕様。対策は3点: <code>viewport-fit=cover</code> でsafe-area有効化、<code>theme-color</code> をヘッダーと同じ白（<code>#ffffff</code>）にする（オレンジだと帯が色付く）、standalone時のみヘッダー上余白を追加する（Header.tsx）。</td></tr>
 <tr><td>iOSで入力欄タップ時に画面がズームする</td><td>入力欄の fontSize が16未満だとiOS Safariが自動ズームする。全TextInputを16以上に統一済み。新規入力欄も16以上にする。</td></tr>
 <tr><td>APIが遅い</td><td>旧Render/Neon時代は初回約3.8秒かかっていた。Workers+D1移行後は約0.5秒。遅い場合はまず接続先が新Workerか確認。</td></tr>
 </table>
