@@ -22,7 +22,7 @@ export async function onRequestGet(context) {
 
     const pageUrl = `https://nyafeed.app/p/${post.id}`
     const comment = post.comment?.trim() || 'かわいい猫の投稿'
-    const title = `${comment} | NyaFeed`
+    const title = `${comment}｜猫の写真 | NyaFeed`
     // descriptionにはコメントを反映し、サイト説明を続ける（検索結果・シェアで内容が分かるように）
     const description = `${comment}｜${SITE_DESCRIPTION}`.slice(0, 200)
     const reactionTotal = Object.values(post.reactions || {}).reduce((a, b) => a + b, 0)
@@ -44,6 +44,14 @@ export async function onRequestGet(context) {
             : {}),
     }).replace(/</g, '\\u003c')
     const hostname = new URL(context.request.url).hostname
+    // 関連する猫写真への内部リンク（クロール促進と回遊のため。失敗しても表示は止めない）
+    let related = []
+    try {
+        const res = await fetch(`${apiBase(env)}/posts`)
+        if (res.ok) related = (await res.json()).filter((p) => p.id !== post.id).slice(0, 6)
+    } catch {
+        related = []
+    }
 
     const html = `<!DOCTYPE html>
 <html lang="ja">
@@ -57,7 +65,7 @@ export async function onRequestGet(context) {
 <meta property="og:title" content="${escapeHtml(title)}">
 <meta property="og:description" content="${escapeHtml(description)}">
 <meta property="og:image" content="${escapeHtml(post.image_url)}">
-<meta property="og:image:alt" content="${escapeHtml(comment)}">
+<meta property="og:image:alt" content="${escapeHtml(comment)}｜猫の写真">
 <meta property="og:type" content="article">
 <meta property="og:url" content="${pageUrl}">
 <meta property="og:locale" content="ja_JP">
@@ -65,9 +73,10 @@ export async function onRequestGet(context) {
 <meta name="twitter:title" content="${escapeHtml(title)}">
 <meta name="twitter:description" content="${escapeHtml(description)}">
 <meta name="twitter:image" content="${escapeHtml(post.image_url)}">
-<meta name="twitter:image:alt" content="${escapeHtml(comment)}">
+<meta name="twitter:image:alt" content="${escapeHtml(comment)}｜猫の写真">
 ${ICON_TAGS}
 <script type="application/ld+json">${jsonLd}</script>
+<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'NyaFeed｜猫の写真だけの匿名掲示板', item: 'https://nyafeed.app/' }, { '@type': 'ListItem', position: 2, name: comment, item: pageUrl }] }).replace(/</g, '\\u003c')}</script>
 ${gaTags(hostname)}
 <style>
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:#fff7ed;color:#333}
@@ -92,7 +101,7 @@ ${gaTags(hostname)}
 <div class="wrap">
   <header><a href="/">🐾 NyaFeed</a></header>
   <main class="card">
-    <img src="${escapeHtml(post.image_url)}" alt="${escapeHtml(comment)}">
+    <img src="${escapeHtml(post.image_url)}" alt="${escapeHtml(comment)}｜猫の写真（NyaFeedへの匿名投稿）">
     <div class="body">
       <p class="comment">${escapeHtml(comment)}</p>
       ${xHandle ? `<p class="handle"><a href="https://x.com/${escapeHtml(xHandle)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(xHandle)}</a></p>` : ''}
@@ -103,7 +112,9 @@ ${gaTags(hostname)}
       </div>
     </div>
   </main>
-  <footer>© NyaFeed｜猫しか投稿できない匿名掲示板</footer>
+  ${related.length ? `<nav style="margin-top:20px"><h2 style="font-size:16px">ほかの猫の写真</h2><ul style="line-height:2;padding-left:20px">${related.map((p) => `<li><a href="/p/${escapeHtml(p.id)}" style="color:#f97316">${escapeHtml(p.comment?.trim() || 'かわいい猫の写真')}</a></li>`).join('')}</ul></nav>` : ''}
+  <p style="font-size:13px;color:#888;line-height:1.8">NyaFeedは、かわいい猫の写真・猫画像だけが流れる匿名掲示板です。登録不要で、自分の猫の写真も匿名で投稿できます。</p>
+  <footer>© NyaFeed｜猫の写真だけの匿名掲示板</footer>
 </div>
 </body>
 </html>`
