@@ -3,7 +3,10 @@
   "include": [
     "/",
     "/p/*",
-    "/sitemap.xml"
+    "/sitemap.xml",
+    "/apple-touch-icon.png",
+    "/apple-touch-icon-180.png",
+    "/apple-touch-icon-precomposed.png"
   ],
   "exclude": []
 }

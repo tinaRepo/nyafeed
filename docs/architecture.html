@@ -110,7 +110,7 @@
 <table>
 <tr><th>パーツ</th><th>役割</th></tr>
 <tr><td>Cloudflare Pages（フロント）</td><td>Expo（React Native Web）でビルドしたSPAを配信。本番 <code>nyafeed.app</code> は <code>master</code> ブランチ、プレビュー <code>dev.nyafeed.pages.dev</code> は <code>dev</code> ブランチ。GitHub連携で push/マージのたびに自動ビルド＆デプロイ。</td></tr>
-<tr><td>Pages Functions</td><td><code>functions/</code> 配下。<code>_middleware.js</code> がトップのheadへOGP・アイコン・GA4・JSON-LDを注入（Expo生成HTMLに無いため）。<code>p/[id].js</code> が個別投稿ページ（シェア用OGPカード）を生成。<code>sitemap.xml.js</code> が動的sitemapを生成。実行範囲は <code>public/_routes.json</code> の include（<code>/</code>, <code>/p/*</code>, <code>/sitemap.xml</code>）で制限。</td></tr>
+<tr><td>Pages Functions</td><td><code>functions/</code> 配下。<code>_middleware.js</code> がトップのheadへOGP・アイコン・GA4・JSON-LDを注入（Expo生成HTMLに無いため）。<code>p/[id].js</code> が個別投稿ページ（シェア用OGPカード）を生成。<code>sitemap.xml.js</code> が動的sitemapを生成。実行範囲は <code>public/_routes.json</code> の include（<code>/</code>, <code>/p/*</code>, <code>/sitemap.xml</code>, アイコン配信パス）で制限。</td></tr>
 <tr><td>Worker <code>nyafeed-api</code></td><td>Hono製API。投稿CRUD・リアクション・通報・管理・問い合わせ・画像アップロード。バインディング: <code>DB</code>（D1）、<code>IMAGES</code>（R2）。</td></tr>
 <tr><td>D1 <code>nyafeed</code></td><td>SQLite互換DB。投稿・リアクション・通報・NGワード等のテーブル。スキーマはAPIリポジトリの <code>src/db/schema/</code>（Drizzle）。</td></tr>
 <tr><td>R2 <code>catroom-images</code></td><td>投稿画像の保存先。公開URL経由で配信。</td></tr>
@@ -285,11 +285,14 @@ npm run db:migrate:local</code></pre>
 <tr><td>devプレビューに変更が反映されない</td><td>Pagesのビルドに数分かかる。デプロイ完了を待ってから確認。ブラウザ/CDNキャッシュの可能性もあるため、manifest等の静的ファイルは時間を置いて再確認。</td></tr>
 <tr><td>GAがdevプレビューで計測されてしまう / 本番で計測されない</td><td>GAタグはmiddlewareがホスト名 <code>nyafeed.app</code> のみに注入する設計。devで出ないのが正しく、本番で出ない場合はmiddlewareと <code>_routes.json</code> を確認。</td></tr>
 <tr><td>GA4に「データはまだありません」と出る</td><td>タグ設置直後は標準レポートへの反映に24〜48時間かかることがある。まずGA4「レポート→リアルタイム」で本番サイトを開いた状態でアクティブユーザーが出るか確認する（リアルタイムは数分以内）。PWA（ホーム画面追加）から開いている場合は、追加時点の古いHTMLがキャッシュされていることがあるため、PWAを完全終了して再起動、改善しなければホーム画面から削除して再追加する。</td></tr>
-<tr><td>iOS共有シート/ホーム画面のアイコンが汎用（コンパス）になる</td><td>apple-touch-icon（180x180・不透過PNG）とmanifestは設定済み。アイコン設置前にPWA追加/共有した端末では古いアイコンがキャッシュされるため、アイコンURLに <code>?v=</code> のキャッシュバスターを付けている。それでも直らない端末はホーム画面から削除して再追加する。</td></tr>
+<tr><td>iOS共有シート/ホーム画面のアイコンが汎用（コンパス）になる</td><td>再追加しても直らなかったため、クエリ付きhref（<code>?v=2</code>）・RGBA PNG・廃止済みprecomposed指定を排除し、RGB・不透過180x180をクエリなしの新ファイル名 <code>/apple-touch-icon-180.png</code> でPages Function（<code>functions/_icon.js</code> のbase64）から配信する形にした。ルートの <code>/apple-touch-icon.png</code> probeにも同じRGBアイコンを返す。バイナリPNGはpush-filesで追加できないための措置。</td></tr>
 <tr><td>PWAでヘッダー上部にぼかし/色付き帯が被る</td><td>iOSがstandalone時に上端へぼかしグラデーションを重ねる仕様。対策は3点: <code>viewport-fit=cover</code> でsafe-area有効化、<code>theme-color</code> をヘッダーと同じ白（<code>#ffffff</code>）にする（オレンジだと帯が色付く）、standalone時のみヘッダー上余白を追加する（Header.tsx）。</td></tr>
 <tr><td>iOSで入力欄タップ時に画面がズームする</td><td>入力欄の fontSize が16未満だとiOS Safariが自動ズームする。全TextInputを16以上に統一済み。新規入力欄も16以上にする。</td></tr>
 <tr><td>APIが遅い</td><td>旧Render/Neon時代は初回約3.8秒かかっていた。Workers+D1移行後は約0.5秒。遅い場合はまず接続先が新Workerか確認。</td></tr>
 </table>
+<h3>SEOとSearch Console</h3>
+<p>「猫 掲示板」は里親募集系（ネコジルシ等）が強く検索意図も異なるため、狙うのは「猫の写真 掲示板」「猫画像 投稿」「匿名 猫写真」等の意図が合う語。title/description・noscript説明文・個別投稿ページの内部リンク（関連投稿）・ImageObject/BreadcrumbList構造化データで対策済み。Google Search Consoleへの登録とsitemap送信はユーザー作業: Search Consoleでプロパティ <code>nyafeed.app</code> を追加し、所有権確認（DNS TXTまたはHTMLタグ。HTMLタグの場合は値を共有してもらえればmiddlewareへ注入可能）後、「サイトマップ」に <code>https://nyafeed.app/sitemap.xml</code> を送信する。</p>
+
 </div>
 
 <h2 id="version">8. バージョン運用</h2>
