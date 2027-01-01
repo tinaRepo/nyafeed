@@ -22,18 +22,31 @@ export default function CatCard({ cat, reactionMaster, onError, rank }: Props) {
     const [isReported, setIsReported] = useState(false);  // 通報後に非表示
     const [copied, setCopied] = useState(false);
 
-    // 個別投稿ページのURLをシェア（Web Share API → クリップボード → X投稿画面）
+    const shareUrl = `https://nyafeed.app/p/${cat.id}`;
+    const shareText = cat.comment ? `${cat.comment} 🐾` : 'かわいい猫を見つけた 🐾';
+
+    // Xでシェア: intent URLで hashtags=NyaFeed と個別投稿URLを渡す。
+    // #NyaFeed が自動で付き、URLのOGPカード（猫写真）も表示される。
+    // （Web Share経由だとX側でtextが落ちることがあるため、明示ボタンで直接開く）
+    const handleShareX = () => {
+        const intent = 'https://x.com/intent/post'
+            + `?text=${encodeURIComponent(shareText)}`
+            + '&hashtags=NyaFeed'
+            + `&url=${encodeURIComponent(shareUrl)}`;
+        (globalThis as any).open?.(intent, '_blank');
+    };
+
+    // 汎用シェア（Web Share API → クリップボードコピー → X投稿画面）
     const handleShare = async () => {
-        const url = `https://nyafeed.app/p/${cat.id}`;
-        const text = cat.comment ? `${cat.comment} 🐾 #NyaFeed` : 'かわいい猫を見つけた 🐾 #NyaFeed';
+        const text = `${shareText} #NyaFeed`;
         const nav = (globalThis as any).navigator;
         try {
             if (nav?.share) {
-                await nav.share({ title: 'NyaFeed', text, url });
+                await nav.share({ title: 'NyaFeed', text, url: shareUrl });
                 return;
             }
             if (nav?.clipboard?.writeText) {
-                await nav.clipboard.writeText(url);
+                await nav.clipboard.writeText(`${text} ${shareUrl}`);
                 setCopied(true);
                 setTimeout(() => setCopied(false), 2000);
                 return;
@@ -41,8 +54,7 @@ export default function CatCard({ cat, reactionMaster, onError, rank }: Props) {
             throw new Error('share not supported');
         } catch (e: any) {
             if (e?.name === 'AbortError') return;  // ユーザーがキャンセル
-            const intent = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
-            (globalThis as any).open?.(intent, '_blank');
+            handleShareX();
         }
     };
 
@@ -97,8 +109,11 @@ export default function CatCard({ cat, reactionMaster, onError, rank }: Props) {
             {/* コメント + シェア/通報ボタン */}
             <View style={styles.commentRow}>
                 <Text style={styles.comment}>{cat.comment || '🐱'}</Text>
+                <TouchableOpacity style={styles.xShareBtn} onPress={handleShareX}>
+                    <Text style={styles.xShareBtnText}>𝕏 シェア</Text>
+                </TouchableOpacity>
                 <TouchableOpacity style={styles.shareBtn} onPress={handleShare}>
-                    <Text style={styles.shareBtnText}>{copied ? 'コピー済み✓' : '🔗 シェア'}</Text>
+                    <Text style={styles.shareBtnText}>{copied ? 'コピー済み✓' : '🔗'}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={styles.reportBtn}
@@ -189,8 +204,19 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: 'bold',
     },
+    xShareBtn: {
+        backgroundColor: '#000',
+        borderRadius: 999,
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+    },
+    xShareBtnText: {
+        fontSize: 13,
+        color: '#fff',
+        fontWeight: '600',
+    },
     shareBtn: {
-        paddingTop: 2,
+        paddingTop: 4,
         paddingHorizontal: 6,
     },
     shareBtnText: {
