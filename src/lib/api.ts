@@ -41,12 +41,16 @@ export type PostResponse = {
     comment: string
     created_at: string
     reactions: Record<ReactionKey, number>
+    // 任意入力のXアカウント（@なし）。未入力は null
+    x_handle?: string | null
     labels?: VisionLabel[]
 }
 
 export type CreatePostRequest = {
     image_url: string
     comment: string
+    // 任意。@あり/なし可（フロントでは@なしに正規化して送る）
+    x_handle?: string
 }
 
 export type AddReactionResponse = {

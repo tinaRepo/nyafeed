@@ -1,20 +1,33 @@
 {
-    "name": "NyaFeed - 猫しか投稿できない匿名掲示板",
+    "name": "NyaFeed｜猫だけ匿名掲示板",
     "short_name": "NyaFeed",
-    "description": "NyaFeedは、猫画像だけが流れる匿名掲示板です。フォローなし、DMなし、ただ猫を眺めるための癒し空間。",
+    "description": "NyaFeedは、かわいい猫の写真だけが流れる匿名掲示板です。登録・フォロー・DMなしで、猫を眺めてリアクションしたり、自分の猫を匿名で投稿したりできます。ただ猫を眺めるための癒し空間です。",
     "lang": "ja",
+    "id": "/",
     "icons": [
         {
             "src": "/icon-192.png",
             "sizes": "192x192",
             "type": "image/png",
-            "purpose": "any maskable"
+            "purpose": "any"
         },
         {
             "src": "/icon-512.png",
             "sizes": "512x512",
             "type": "image/png",
-            "purpose": "any maskable"
+            "purpose": "any"
+        },
+        {
+            "src": "/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
         }
     ],
     "theme_color": "#f97316",

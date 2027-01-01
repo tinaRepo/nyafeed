@@ -2,7 +2,7 @@
   "expo": {
     "name": "NyaFeed",
     "slug": "nyafeed",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -28,7 +28,7 @@
       "bundler": "metro",
       "name": "NyaFeed｜猫だけ匿名掲示板",
       "shortName": "NyaFeed",
-      "description": "かわいい猫だけが流れる匿名掲示板",
+      "description": "NyaFeedは、かわいい猫の写真だけが流れる匿名掲示板です。登録・フォロー・DMなしで、猫を眺めてリアクションしたり、自分の猫を匿名で投稿したりできます。ただ猫を眺めるための癒し空間です。",
       "themeColor": "#f97316",
       "backgroundColor": "#ffffff",
       "display": "standalone",
@@ -36,9 +36,9 @@
       "meta": {
         "viewport": "width=device-width, initial-scale=1, shrink-to-fit=no",
         "og:title": "NyaFeed｜猫だけ匿名掲示板",
-        "og:description": "かわいい猫だけが流れる匿名掲示板",
+        "og:description": "NyaFeedは、かわいい猫の写真だけが流れる匿名掲示板です。登録・フォロー・DMなしで、猫を眺めてリアクションしたり、自分の猫を匿名で投稿したりできます。ただ猫を眺めるための癒し空間です。",
         "og:type": "website",
-        "og:url": "https://nyafeed.app",
+        "og:url": "https://nyafeed.app/",
         "og:image": "https://nyafeed.app/ogp.jpg",
         "og:image:width": "1200",
         "og:image:height": "630",
@@ -46,10 +46,10 @@
         "og:locale": "ja_JP",
         "twitter:card": "summary_large_image",
         "twitter:title": "NyaFeed｜猫だけ匿名掲示板",
-        "twitter:description": "かわいい猫だけが流れる匿名掲示板",
+        "twitter:description": "NyaFeedは、かわいい猫の写真だけが流れる匿名掲示板です。登録・フォロー・DMなしで、猫を眺めてリアクションしたり、自分の猫を匿名で投稿したりできます。ただ猫を眺めるための癒し空間です。",
         "twitter:image": "https://nyafeed.app/ogp.jpg",
         "theme-color": "#f97316",
-        "description": "かわいい猫だけが流れる匿名掲示板"
+        "description": "NyaFeedは、かわいい猫の写真だけが流れる匿名掲示板です。登録・フォロー・DMなしで、猫を眺めてリアクションしたり、自分の猫を匿名で投稿したりできます。ただ猫を眺めるための癒し空間です。"
       }
     },
     "platforms": [
