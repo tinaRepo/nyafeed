@@ -19,7 +19,7 @@ export default function Footer({ onTerms, onPrivacy, onAdmin, onContact }: Props
             <Text style={[styles.description, compact && styles.descriptionCompact]}>
                 NyaFeedは、かわいい猫の写真・猫画像だけが流れる匿名掲示板です。登録不要で、猫の写真を眺めたり匿名で投稿したりできます。
             </Text>
-            <Text style={styles.copy}>© 2026 NyaFeed v1.0.1</Text>
+            <Text style={styles.copy}>© 2026 NyaFeed v1.0.2</Text>
             <View style={styles.links}>
                 <TouchableOpacity style={styles.linkButton} onPress={onTerms}>
                     <Text style={styles.link}>利用規約</Text>
