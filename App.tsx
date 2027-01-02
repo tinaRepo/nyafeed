@@ -13,8 +13,9 @@ import {
   TouchableOpacity,
   View,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Header from './src/components/Header';
 import CatCard from './src/components/CatCard';
 import PostModal from './src/components/PostModal';
@@ -35,6 +36,11 @@ const LOAD_MORE_THRESHOLD = 300
 
 type Screen = 'feed' | 'terms' | 'privacy' | 'admin' | 'contact'
 
+// スマホ表示モード: snap=1画面1猫の縦スワイプ（試作）、list=従来リスト
+type ViewMode = 'snap' | 'list'
+const VIEW_MODE_KEY = 'nyafeed:viewMode'
+const SNAP_MAX_WIDTH = 600
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>('feed')
   const [feedMode, setFeedMode] = useState<FeedMode>('new')
@@ -46,6 +52,38 @@ export default function App() {
   const [lastPostedCat, setLastPostedCat] = useState<Cat | null>(null);
   // スクロール位置が下がったら「トップへ戻る」ボタンを表示する
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const scrollViewRef = useRef<ScrollView>(null)
+  // 表示モード（スマホ初期表示はsnap、選択はlocalStorage記憶）
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    try {
+      const saved = (globalThis as any).localStorage?.getItem(VIEW_MODE_KEY)
+      return saved === 'list' ? 'list' : 'snap'
+    } catch {
+      return 'snap'
+    }
+  });
+  // snap時の1画面の高さ（フィード領域の実測値）
+  const [feedHeight, setFeedHeight] = useState(0);
+  const { width: windowWidth } = useWindowDimensions();
+  const isMobileWidth = windowWidth < SNAP_MAX_WIDTH;
+  // 今日の猫は1匹だけなので従来表示のまま。PC幅も従来リストのまま。
+  const snapActive = isMobileWidth && viewMode === 'snap' && feedMode !== 'daily';
+
+  const toggleViewMode = useCallback(() => {
+    setViewMode((prev) => {
+      const next: ViewMode = prev === 'snap' ? 'list' : 'snap'
+      try {
+        (globalThis as any).localStorage?.setItem(VIEW_MODE_KEY, next)
+      } catch {}
+      return next
+    })
+  }, [])
+
+  // タブ・表示モード切替時は先頭に戻す（snapの位置ずれ防止）
+  useEffect(() => {
+    scrollViewRef.current?.scrollTo({ y: 0, animated: false })
+    setShowBackToTop(false)
+  }, [feedMode, viewMode])
   // エラーToastを表示する共通関数
   const showErrorToast = useCallback((message: string) => {
     setToastMessage(message)
@@ -61,8 +99,6 @@ export default function App() {
     refreshPosts,
   } = usePosts({ onError: showErrorToast, mode: feedMode })
   const { reactionMaster } = useReactionMaster()
-
-  const scrollViewRef = useRef<ScrollView>(null)
   const isRefreshing = fetchState.status === 'refreshing'
 
   const handleRefresh = async () => {
@@ -139,16 +175,21 @@ export default function App() {
       <ScrollView
         ref={scrollViewRef}
         style={styles.feed}
-        contentContainerStyle={styles.feedContent}
+        contentContainerStyle={snapActive ? styles.feedContentSnap : styles.feedContent}
         onScroll={handleScroll}
         scrollEventThrottle={100}
+        // snap時は1画面ごとに止まる（Webでは scroll-snap-type: y mandatory）
+        pagingEnabled={snapActive}
+        showsVerticalScrollIndicator={!snapActive}
         refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            tintColor="#f97316"
-            colors={['#f97316']}
-          />
+          snapActive ? undefined : (
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor="#f97316"
+              colors={['#f97316']}
+            />
+          )
         }
       >
         {feedMode === 'daily' && cats.length > 0 && (
@@ -157,22 +198,48 @@ export default function App() {
             <Text style={styles.dailyBannerSub}>毎日0時に別の猫に入れ替わります。明日も見に来てにゃ🐾</Text>
           </View>
         )}
-        {feedMode === 'ranking' && cats.length > 0 && (
+        {/* snap時はバナーが1画面の区切りをずらすため出さない（順位バッジで代替） */}
+        {feedMode === 'ranking' && cats.length > 0 && !snapActive && (
           <View style={styles.dailyBanner}>
             <Text style={styles.dailyBannerTitle}>🏆 リアクションランキング</Text>
             <Text style={styles.dailyBannerSub}>みんなに愛された猫たちです</Text>
           </View>
         )}
         {cats.map((cat, index) => (
-          <CatCard
-            key={cat.id}
-            cat={cat}
-            reactionMaster={reactionMaster}
-            onError={showErrorToast}
-            rank={feedMode === 'ranking' ? index + 1 : undefined}
-          />
+          snapActive ? (
+            <View key={cat.id} style={{ height: feedHeight || undefined }}>
+              <CatCard
+                cat={cat}
+                reactionMaster={reactionMaster}
+                onError={showErrorToast}
+                rank={feedMode === 'ranking' ? index + 1 : undefined}
+                variant="snap"
+              />
+            </View>
+          ) : (
+            <CatCard
+              key={cat.id}
+              cat={cat}
+              reactionMaster={reactionMaster}
+              onError={showErrorToast}
+              rank={feedMode === 'ranking' ? index + 1 : undefined}
+            />
+          )
         ))}
-        {renderFooter()}
+        {snapActive ? (
+          // 最後の画面: 終端メッセージ＋通常フッター（規約等への導線）
+          <View style={[styles.snapEndScreen, { height: feedHeight || undefined }]}>
+            {renderFooter()}
+            <Footer
+              onTerms={() => setScreen('terms')}
+              onPrivacy={() => setScreen('privacy')}
+              onAdmin={() => setScreen('admin')}
+              onContact={() => setScreen('contact')}
+            />
+          </View>
+        ) : (
+          renderFooter()
+        )}
       </ScrollView>
     )
   }
@@ -251,17 +318,38 @@ export default function App() {
                   </Text>
                 </TouchableOpacity>
               ))}
+              {/* 表示切替（スマホのみ。今日の猫は対象外） */}
+              {isMobileWidth && feedMode !== 'daily' && (
+                <TouchableOpacity
+                  style={styles.viewToggle}
+                  onPress={toggleViewMode}
+                  accessibilityLabel={viewMode === 'snap' ? 'リスト表示に切替' : '1画面表示に切替'}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.viewToggleText}>
+                    {viewMode === 'snap' ? '☰ リスト' : '📱 1画面'}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
-            {renderContent()}
-            {/* フッター（フィード末尾に表示） */}
-            <Footer
-              onTerms={() => setScreen('terms')}
-              onPrivacy={() => setScreen('privacy')}
-              onAdmin={() => setScreen('admin')}
-              onContact={() => setScreen('contact')}
-            />
+            <View
+              style={styles.feedArea}
+              onLayout={(e) => setFeedHeight(e.nativeEvent.layout.height)}
+            >
+              {renderContent()}
+            </View>
+            {/* フッター（snap時は最後の画面の中に置くためここでは出さない） */}
+            {!snapActive && (
+              <Footer
+                onTerms={() => setScreen('terms')}
+                onPrivacy={() => setScreen('privacy')}
+                onAdmin={() => setScreen('admin')}
+                onContact={() => setScreen('contact')}
+              />
+            )}
+            {/* snap時は下部ボタンと重なるため出さない */}
             <BackToTopButton
-              visible={showBackToTop}
+              visible={showBackToTop && !snapActive}
               onPress={() => scrollViewRef.current?.scrollTo({ y: 0, animated: true })}
             />
             <PostModal
@@ -322,15 +410,15 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
+    gap: 6,
+    paddingHorizontal: 12,
     paddingVertical: 10,
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderBottomColor: '#eee',
   },
   tab: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 999,
     backgroundColor: '#f3f4f6',
@@ -363,11 +451,35 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#c2410c',
   },
+  viewToggle: {
+    marginLeft: 'auto',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#fed7aa',
+    backgroundColor: '#fff7ed',
+  },
+  viewToggleText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#ea580c',
+  },
+  feedArea: {
+    flex: 1,
+  },
   feed: {
     flex: 1,
   },
   feedContent: {
     paddingVertical: 12,
+  },
+  feedContentSnap: {
+    paddingVertical: 0,
+  },
+  snapEndScreen: {
+    justifyContent: 'center',
+    backgroundColor: '#f7f7f7',
   },
   centered: {
     flex: 1,
