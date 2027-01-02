@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Header from './src/components/Header';
 import CatCard from './src/components/CatCard';
+import CatGridItem from './src/components/CatGridItem';
 import PostModal from './src/components/PostModal';
 import Toast from './src/components/Toast';
 import BackToTopButton from './src/components/BackToTopButton';
@@ -36,8 +37,13 @@ const LOAD_MORE_THRESHOLD = 300
 
 type Screen = 'feed' | 'terms' | 'privacy' | 'admin' | 'contact'
 
-// スマホ表示モード: snap=1画面1猫の縦スワイプ（試作）、list=従来リスト
-type ViewMode = 'snap' | 'list'
+// スマホ表示モード: snap=1画面1猫の縦スワイプ、list=従来の縦リスト、grid=横リスト（グリッド）
+type ViewMode = 'snap' | 'list' | 'grid'
+const VIEW_MODES: { key: ViewMode; label: string }[] = [
+  { key: 'snap', label: '📱 1画面' },
+  { key: 'list', label: '☰ 縦リスト' },
+  { key: 'grid', label: '▦ 横リスト' },
+]
 const VIEW_MODE_KEY = 'nyafeed:viewMode'
 const SNAP_MAX_WIDTH = 600
 
@@ -57,7 +63,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     try {
       const saved = (globalThis as any).localStorage?.getItem(VIEW_MODE_KEY)
-      return saved === 'list' ? 'list' : 'snap'
+      return saved === 'list' || saved === 'grid' ? saved : 'snap'
     } catch {
       return 'snap'
     }
@@ -68,19 +74,41 @@ export default function App() {
   const isMobileWidth = windowWidth < SNAP_MAX_WIDTH;
   // 今日の猫は1匹だけなので従来表示のまま。PC幅も従来リストのまま。
   const snapActive = isMobileWidth && viewMode === 'snap' && feedMode !== 'daily';
+  const gridActive = isMobileWidth && viewMode === 'grid' && feedMode !== 'daily';
+  // グリッドのセル幅（3列、左右padding 12＋gap 8×2）
+  const gridItemWidth = Math.floor((Math.min(windowWidth, 480) - 24 - 16) / 3);
+  // グリッドのタップから1画面モードの該当位置へ移動するための予約
+  const pendingSnapIndexRef = useRef<number | null>(null)
 
-  const toggleViewMode = useCallback(() => {
-    setViewMode((prev) => {
-      const next: ViewMode = prev === 'snap' ? 'list' : 'snap'
-      try {
-        (globalThis as any).localStorage?.setItem(VIEW_MODE_KEY, next)
-      } catch {}
-      return next
-    })
+  const changeViewMode = useCallback((next: ViewMode) => {
+    setViewMode(next)
+    try {
+      (globalThis as any).localStorage?.setItem(VIEW_MODE_KEY, next)
+    } catch {}
   }, [])
 
-  // タブ・表示モード切替時は先頭に戻す（snapの位置ずれ防止）
+  // グリッドでタップした猫を1画面モードで大きく表示する
+  const openCatInSnap = useCallback((index: number) => {
+    pendingSnapIndexRef.current = index
+    changeViewMode('snap')
+  }, [changeViewMode])
+
+  // タブ・表示モード切替時は先頭に戻す（snapの位置ずれ防止）。
+  // グリッドからの遷移時は予約した猫の位置へスクロールする。
+  const feedHeightRef = useRef(0)
+  feedHeightRef.current = feedHeight
   useEffect(() => {
+    const pending = pendingSnapIndexRef.current
+    const height = feedHeightRef.current
+    if (pending !== null && viewMode === 'snap' && height > 0) {
+      pendingSnapIndexRef.current = null
+      const t = setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ y: pending * height, animated: false })
+      }, 50)
+      setShowBackToTop(false)
+      return () => clearTimeout(t)
+    }
+    pendingSnapIndexRef.current = null
     scrollViewRef.current?.scrollTo({ y: 0, animated: false })
     setShowBackToTop(false)
   }, [feedMode, viewMode])
@@ -205,7 +233,19 @@ export default function App() {
             <Text style={styles.dailyBannerSub}>みんなに愛された猫たちです</Text>
           </View>
         )}
-        {cats.map((cat, index) => (
+        {gridActive ? (
+          <View style={styles.gridWrap}>
+            {cats.map((cat, index) => (
+              <CatGridItem
+                key={cat.id}
+                cat={cat}
+                rank={feedMode === 'ranking' ? index + 1 : undefined}
+                width={gridItemWidth}
+                onPress={() => openCatInSnap(index)}
+              />
+            ))}
+          </View>
+        ) : cats.map((cat, index) => (
           snapActive ? (
             <View key={cat.id} style={{ height: feedHeight || undefined }}>
               <CatCard
@@ -318,20 +358,26 @@ export default function App() {
                   </Text>
                 </TouchableOpacity>
               ))}
-              {/* 表示切替（スマホのみ。今日の猫は対象外） */}
-              {isMobileWidth && feedMode !== 'daily' && (
-                <TouchableOpacity
-                  style={styles.viewToggle}
-                  onPress={toggleViewMode}
-                  accessibilityLabel={viewMode === 'snap' ? 'リスト表示に切替' : '1画面表示に切替'}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.viewToggleText}>
-                    {viewMode === 'snap' ? '☰ リスト' : '📱 1画面'}
-                  </Text>
-                </TouchableOpacity>
-              )}
             </View>
+            {/* 表示切替（スマホのみ。今日の猫は対象外） */}
+            {isMobileWidth && feedMode !== 'daily' && (
+              <View style={styles.viewSwitcher}>
+                {VIEW_MODES.map((mode) => (
+                  <TouchableOpacity
+                    key={mode.key}
+                    style={[styles.viewOption, viewMode === mode.key && styles.viewOptionActive]}
+                    onPress={() => changeViewMode(mode.key)}
+                    accessibilityLabel={`${mode.label}表示に切替`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: viewMode === mode.key }}
+                  >
+                    <Text style={[styles.viewOptionText, viewMode === mode.key && styles.viewOptionTextActive]}>
+                      {mode.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
             <View
               style={styles.feedArea}
               onLayout={(e) => setFeedHeight(e.nativeEvent.layout.height)}
@@ -451,19 +497,41 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#c2410c',
   },
-  viewToggle: {
-    marginLeft: 'auto',
+  viewSwitcher: {
+    flexDirection: 'row',
+    gap: 6,
     paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  viewOption: {
+    flex: 1,
+    alignItems: 'center',
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#fed7aa',
     backgroundColor: '#fff7ed',
   },
-  viewToggleText: {
+  viewOptionActive: {
+    backgroundColor: '#f97316',
+    borderColor: '#f97316',
+  },
+  viewOptionText: {
     fontSize: 13,
     fontWeight: '600',
     color: '#ea580c',
+  },
+  viewOptionTextActive: {
+    color: '#fff',
+  },
+  gridWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingHorizontal: 12,
   },
   feedArea: {
     flex: 1,
