@@ -78,40 +78,78 @@ export default function App() {
   // グリッドのセル幅（3列、左右padding 12＋gap 8×2）
   const gridItemWidth = Math.floor((Math.min(windowWidth, 480) - 24 - 16) / 3);
   // グリッドのタップから1画面モードの該当位置へ移動するための予約
+  const [pendingSnapIndex, setPendingSnapIndex] = useState<number | null>(null)
   const pendingSnapIndexRef = useRef<number | null>(null)
+  // タップ時点のフィード領域の高さ。grid時はフッターが領域外にある分だけ
+  // 低く、snapへ切り替えるとフッターが消えて領域が高くなる。
+  // 切替前の高さでスクロール位置を計算すると、下の猫ほど手前にずれて
+  // 別の猫に吸着してしまうため、高さが変わってからスクロールする。
+  const heightAtTapRef = useRef(0)
+  const feedHeightRef = useRef(0)
+  feedHeightRef.current = feedHeight
+
+  const clearPendingSnap = useCallback(() => {
+    pendingSnapIndexRef.current = null
+    setPendingSnapIndex(null)
+  }, [])
 
   const changeViewMode = useCallback((next: ViewMode) => {
+    if (next !== 'snap') clearPendingSnap()
     setViewMode(next)
     try {
       (globalThis as any).localStorage?.setItem(VIEW_MODE_KEY, next)
     } catch {}
-  }, [])
+  }, [clearPendingSnap])
 
   // グリッドでタップした猫を1画面モードで大きく表示する
   const openCatInSnap = useCallback((index: number) => {
+    heightAtTapRef.current = feedHeightRef.current
     pendingSnapIndexRef.current = index
+    setPendingSnapIndex(index)
     changeViewMode('snap')
   }, [changeViewMode])
 
   // タブ・表示モード切替時は先頭に戻す（snapの位置ずれ防止）。
-  // グリッドからの遷移時は予約した猫の位置へスクロールする。
-  const feedHeightRef = useRef(0)
-  feedHeightRef.current = feedHeight
+  // グリッドからの遷移予約中は先頭に戻さない。
   useEffect(() => {
-    const pending = pendingSnapIndexRef.current
-    const height = feedHeightRef.current
-    if (pending !== null && viewMode === 'snap' && height > 0) {
-      pendingSnapIndexRef.current = null
-      const t = setTimeout(() => {
-        scrollViewRef.current?.scrollTo({ y: pending * height, animated: false })
-      }, 50)
-      setShowBackToTop(false)
-      return () => clearTimeout(t)
-    }
-    pendingSnapIndexRef.current = null
+    if (pendingSnapIndexRef.current !== null) return
     scrollViewRef.current?.scrollTo({ y: 0, animated: false })
     setShowBackToTop(false)
   }, [feedMode, viewMode])
+
+  // グリッドから予約した猫の位置へスクロールする。
+  // snap切替後のレイアウトでフィード領域の高さが確定してから、
+  // その高さ×indexへ移動する（切替前の高さで計算しない）。
+  useEffect(() => {
+    if (pendingSnapIndex === null || !snapActive || feedHeight <= 0) return
+    let cancelled = false
+    const scrollToPending = () => {
+      if (cancelled) return
+      scrollViewRef.current?.scrollTo({ y: pendingSnapIndex * feedHeight, animated: false })
+      clearPendingSnap()
+      setShowBackToTop(false)
+    }
+    if (feedHeight !== heightAtTapRef.current) {
+      // 高さ確定後のレイアウト完了を待ってからスクロール
+      let raf2 = 0
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(scrollToPending)
+      })
+      return () => {
+        cancelled = true
+        cancelAnimationFrame(raf1)
+        cancelAnimationFrame(raf2)
+      }
+    }
+    // 高さが変わらない環境（フッター高さが0等）向けフォールバック。
+    // 切替直後は旧高さのままこの分岐に入るが、高さが変われば
+    // cleanupでキャンセルされ、確定後の高さで実行し直される。
+    const t = setTimeout(scrollToPending, 350)
+    return () => {
+      cancelled = true
+      clearTimeout(t)
+    }
+  }, [pendingSnapIndex, snapActive, feedHeight, clearPendingSnap])
   // エラーToastを表示する共通関数
   const showErrorToast = useCallback((message: string) => {
     setToastMessage(message)
@@ -351,7 +389,7 @@ export default function App() {
                 <TouchableOpacity
                   key={tab.key}
                   style={[styles.tab, feedMode === tab.key && styles.tabActive]}
-                  onPress={() => setFeedMode(tab.key)}
+                  onPress={() => { clearPendingSnap(); setFeedMode(tab.key) }}
                 >
                   <Text style={[styles.tabText, feedMode === tab.key && styles.tabTextActive]}>
                     {tab.label}
